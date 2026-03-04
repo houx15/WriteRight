@@ -166,6 +166,16 @@ export function applyReviewedChanges(state) {
     return state;
   }
 
+  const unresolved = state.activeReview.changes.find(
+    (change) => change.type !== "unchanged" && change.decision === "pending",
+  );
+  if (unresolved) {
+    return {
+      ...state,
+      lastError: "Please review all pending changes before applying.",
+    };
+  }
+
   const editorText = materializeReviewedText(state.activeReview);
   return {
     ...state,

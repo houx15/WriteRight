@@ -69,3 +69,20 @@ test("applyReviewedChanges accepts a paragraph rewrite", () => {
   assert.equal(applied.editorText, "Short sentence.\n\nKeep this paragraph.");
   assert.equal(applied.activeReview, null);
 });
+
+test("applyReviewedChanges is blocked until all changes are explicitly reviewed", () => {
+  const start = setEditorText(
+    createEditorState(createProjectFixture()),
+    "First paragraph.\n\nSecond paragraph.",
+  );
+  const rewritten = createRewriteRequest(start, {
+    selectionStart: 0,
+    selectionEnd: 16,
+    instruction: "Make this concise",
+    rewriteSelection: () => "Short.",
+  });
+
+  const blocked = applyReviewedChanges(rewritten);
+  assert.equal(blocked.activeReview !== null, true);
+  assert.match(blocked.lastError, /review all pending changes/i);
+});

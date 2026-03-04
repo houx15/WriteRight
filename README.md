@@ -1,61 +1,52 @@
 # WriteRight
 
-WriteRight is an editor foundation for non-technical writers who collaborate deeply with AI across an entire writing project.
+WriteRight is a macOS-first Tauri writing editor for non-technical, AI-heavy writers.
 
-This initialization slice implements:
+It keeps writing, AI drafting, review diffs, role memory, and project files in one place.
 
-- Project-oriented file model (markdown files + `.writeright/style.json`)
-- Three-pane editor shell:
-  - left: file tree
-  - center: markdown editing surface
-  - right: style-bound AI collaboration panel
-- Paragraph-level diff review with per-change accept/reject
-- Test-covered core modules for style rules, project I/O, AI context assembly, and review state transitions
+## v1 Scope
 
-## Run Locally
+- Tauri v2 desktop shell + vanilla JS frontend
+- WYSIWYG default editor with markdown view toggle
+- Foldable left/center/right layout
+- Theme and typography controls (light/dark/custom background, font size/line height/paragraph spacing)
+- Role-oriented settings (`writer`, `reviewer`, `grammar`) with provider/model mapping
+- Secure API key storage through desktop keychain (Tauri runtime)
+- Mandatory paragraph-level accept/reject before AI edits are applied
+- Local project file worktree APIs
+- Cross-file read permission gating with optional always-allow
+- Role-scoped memory logging
+- Snapshot save/restore (auto + manual)
+- Offline AI gating + `% accepted` suggestion metric
 
-Requirements:
+## Requirements
 
 - Node.js 20+
+- Rust toolchain (`cargo`) for Tauri desktop build/test
 
-Commands:
+## Commands
 
 ```bash
-npm run dev
-npm run build
+npm install
 npm test
+npm run build
+npm run dev
+npm run tauri:dev
+npm run tauri:build
 ```
 
-Dev server defaults to `http://localhost:4173`.
+## Current Verification Status (2026-03-04)
 
-## Architecture
+- `npm test`: pass
+- `npm run build`: pass
+- `npm run tauri:build`: blocked in this environment because `cargo` is not installed
 
-Core domain modules:
+## Project Structure
 
-- `src/core/style-rules.js` - style rule normalization and validation
-- `src/core/project-store.js` - project file discovery and read/write APIs
-- `src/core/ai-context.js` - AI prompt context assembly from project + style + selection
-- `src/core/paragraph-review.js` - paragraph diff + accept/reject materialization
-- `src/ui/editor-state.js` - pure state transitions for the editor workflow
+- `src/` frontend app, state, and core logic
+- `src/bridge/` frontend-to-Tauri command bridges
+- `src-tauri/` Rust commands and persistence modules
+- `tests/` Node test suite
+- `docs/plans/` implementation plans
+- `docs/brainstorms/` discovery and product decisions
 
-UI shell:
-
-- `src/index.html`
-- `src/styles.css`
-- `src/main.js`
-
-## Current Scope vs Deferred Scope
-
-Implemented now:
-
-- Single-agent rewrite workflow with deterministic local rewrite simulation
-- Paragraph review and application flow
-- Sample project bootstrap and style file
-
-Deferred intentionally:
-
-- Real model/provider integration
-- Multi-role agent orchestration
-- Full WYSIWYG markdown engine
-- Git-backed history UX
-- MCP server/client integration
