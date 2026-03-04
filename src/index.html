@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WriteRight</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div>
+          <h1>WriteRight</h1>
+          <p>Project-level AI writing editor</p>
+        </div>
+        <span id="projectBadge" class="badge"></span>
+      </header>
+      <main class="shell">
+        <aside class="panel">
+          <h2>Files</h2>
+          <div id="fileList" class="file-list"></div>
+        </aside>
+
+        <section class="panel editor-panel">
+          <div class="editor-toolbar">
+            <label for="editorInput">Current File</label>
+            <strong id="currentFileLabel"></strong>
+          </div>
+          <textarea id="editorInput" spellcheck="true"></textarea>
+        </section>
+
+        <aside class="panel ai-panel">
+          <h2>AI Collaborator</h2>
+
+          <section>
+            <h3>Style Rules</h3>
+            <pre id="styleSummary" class="style-summary"></pre>
+          </section>
+
+          <section class="chat-controls">
+            <label for="rewriteInstruction">Rewrite request</label>
+            <textarea
+              id="rewriteInstruction"
+              rows="3"
+              placeholder="Example: Make selected text more concise and concrete."
+            ></textarea>
+            <button id="rewriteButton" type="button">Rewrite Selection</button>
+          </section>
+
+          <section>
+            <h3>Review Changes</h3>
+            <div id="reviewList" class="review-list"></div>
+            <button id="applyChangesButton" type="button">Apply Accepted Changes</button>
+          </section>
+
+          <section>
+            <h3>Conversation</h3>
+            <div id="chatLog" class="chat-log"></div>
+          </section>
+        </aside>
+      </main>
+      <footer id="statusBar" class="status"></footer>
+    </div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "voice": "clear, concrete, and human",
+  "audience": "curious professionals",
+  "rules": [
+    "Prefer short paragraphs",
+    "Avoid hype and empty adjectives",
+    "Use concrete examples over abstractions"
+  ],
+  "terminology": {
+    "Project-Level AI Operations": "the coordinated use of AI across an entire writing project"
+  }
+}
