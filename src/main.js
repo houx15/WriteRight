@@ -334,7 +334,7 @@ function renderFileList() {
       state = switchFile(state, file.path);
       renderEditorSurfaceFromState();
       await loadSnapshotsForCurrentFile();
-      render();
+      renderWorkspace();
       setStatus(`Opened ${file.path}`);
     });
     elements.fileList.appendChild(button);
@@ -405,6 +405,30 @@ function renderRoleTabs() {
   for (const button of elements.roleTabs) {
     button.classList.toggle("active", button.dataset.role === activeRole);
   }
+}
+
+function performFormatCommand(command, value) {
+  if (layoutState.markdownViewEnabled) {
+    return;
+  }
+  elements.editorSurface.focus();
+  document.execCommand(command, false, value || null);
+  syncStateFromEditorSurface();
+}
+
+function toggleFocusMode() {
+  const focusModeEnabled = layoutState.leftPaneCollapsed && layoutState.rightPaneCollapsed;
+  layoutState = {
+    ...layoutState,
+    leftPaneCollapsed: !focusModeEnabled,
+    rightPaneCollapsed: !focusModeEnabled,
+  };
+  renderLayout();
+  setStatus(focusModeEnabled ? "Focus mode off." : "Focus mode on.");
+}
+
+function isInEditorSurface(target) {
+  return target instanceof Element && elements.editorSurface.contains(target);
 }
 
 function renderLayout() {
@@ -675,7 +699,7 @@ async function startProject(projectData) {
   onboardingDone = true;
   persistStored("onboardingDone", true);
   renderWorkspace();
-  setStatus("Project ready.");
+  setStatus("Project ready. Shortcuts: Cmd/Ctrl+B I U, Cmd/Ctrl+S, Cmd/Ctrl+Shift+M, Alt+F.");
 }
 
 if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
@@ -693,21 +717,25 @@ elements.startBlankButton.addEventListener("click", async () => {
 elements.leftPaneToggle.addEventListener("click", () => {
   layoutState = toggleLeftPane(layoutState);
   renderLayout();
+  setStatus(layoutState.leftPaneCollapsed ? "Document pane hidden." : "Document pane shown.");
 });
 
 elements.rightPaneToggle.addEventListener("click", () => {
   layoutState = toggleRightPane(layoutState);
   renderLayout();
+  setStatus(layoutState.rightPaneCollapsed ? "Assistant pane hidden." : "Assistant pane shown.");
 });
 
 elements.toolbarToggle.addEventListener("click", () => {
   layoutState = toggleToolbar(layoutState);
   renderLayout();
+  setStatus(layoutState.toolbarHidden ? "Formatting toolbar hidden." : "Formatting toolbar shown.");
 });
 
 elements.markdownToggle.addEventListener("click", () => {
   layoutState = toggleMarkdownView(layoutState);
   renderLayout();
+  setStatus(layoutState.markdownViewEnabled ? "Markdown view on." : "Markdown view off.");
 });
 
 elements.newFileButton.addEventListener("click", async () => {
@@ -735,11 +763,7 @@ elements.editorToolbar.addEventListener("click", (event) => {
   if (!target) {
     return;
   }
-  const command = target.dataset.command;
-  const value = target.dataset.value;
-  elements.editorSurface.focus();
-  document.execCommand(command, false, value || null);
-  syncStateFromEditorSurface();
+  performFormatCommand(target.dataset.command, target.dataset.value);
 });
 
 elements.editorSurface.addEventListener("input", () => {
@@ -799,6 +823,75 @@ elements.rewriteButton.addEventListener("click", async () => {
     setStatus(state.lastError);
   } else {
     setStatus("Rewrite prepared. Review paragraph changes.");
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  const commandKey = event.metaKey || event.ctrlKey;
+  const key = event.key.toLowerCase();
+
+  if (event.key === "Escape") {
+    if (!elements.settingsPanel.hidden) {
+      elements.settingsPanel.hidden = true;
+      setStatus("Settings closed.");
+    } else if (!elements.permissionPrompt.hidden && pendingPermissionResolve) {
+      elements.permissionPrompt.hidden = true;
+      pendingPermissionResolve({ allowed: false, alwaysAllow: false });
+      pendingPermissionResolve = null;
+      setStatus("Permission denied.");
+    }
+    return;
+  }
+
+  if (event.altKey && key === "f") {
+    event.preventDefault();
+    toggleFocusMode();
+    return;
+  }
+
+  if (!commandKey) {
+    return;
+  }
+
+  if (key === "s") {
+    event.preventDefault();
+    if (!elements.shell.hidden) {
+      elements.saveSnapshotButton.click();
+    }
+    return;
+  }
+
+  if (event.shiftKey && key === "m") {
+    event.preventDefault();
+    elements.markdownToggle.click();
+    return;
+  }
+
+  if (event.shiftKey && key === "f") {
+    event.preventDefault();
+    elements.toolbarToggle.click();
+    return;
+  }
+
+  if (key === "enter" && isInEditorSurface(event.target)) {
+    event.preventDefault();
+    elements.rewriteButton.click();
+    return;
+  }
+
+  if (!isInEditorSurface(event.target)) {
+    return;
+  }
+
+  if (key === "b") {
+    event.preventDefault();
+    performFormatCommand("bold");
+  } else if (key === "i") {
+    event.preventDefault();
+    performFormatCommand("italic");
+  } else if (key === "u") {
+    event.preventDefault();
+    performFormatCommand("underline");
   }
 });
 
@@ -1034,4 +1127,3 @@ if (onboardingDone) {
 if (isTauriRuntime()) {
   setStatus("Desktop backend connected.");
 }
-

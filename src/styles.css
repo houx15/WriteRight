@@ -15,6 +15,7 @@
   --editor-line-height: 1.72;
   --paragraph-spacing: 1em;
   --editor-background: #fcfdff;
+  --editor-column-width: 780px;
 }
 
 * {
@@ -263,13 +264,14 @@ body {
   min-height: 580px;
   max-height: calc(100vh - 270px);
   overflow: auto;
-  padding: 32px 34px;
+  padding: 34px 22px 40px;
 }
 
 .editor-surface {
   font-family: var(--editor-font);
   font-size: var(--editor-font-size);
   line-height: var(--editor-line-height);
+  letter-spacing: 0.001em;
 }
 
 .editor-surface:focus {
@@ -278,6 +280,12 @@ body {
 
 .editor-surface p {
   margin: 0 0 var(--paragraph-spacing);
+}
+
+.editor-surface > * {
+  max-width: var(--editor-column-width);
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .editor-surface h1,
@@ -308,6 +316,9 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
   line-height: 1.55;
+  max-width: var(--editor-column-width);
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .editor-bottom-tools {
@@ -347,6 +358,8 @@ body {
   text-align: left;
   padding: 9px 10px;
   cursor: pointer;
+  font-size: 13px;
+  line-height: 1.25;
 }
 
 .file-item.active {
@@ -477,6 +490,11 @@ body {
   flex-wrap: wrap;
 }
 
+.status::after {
+  content: "  |  Shortcuts: Cmd/Ctrl+B I U • Cmd/Ctrl+S • Cmd/Ctrl+Shift+M • Alt+F";
+  color: color-mix(in srgb, var(--muted) 72%, transparent);
+}
+
 button {
   border: 1px solid var(--accent);
   border-radius: 8px;
@@ -534,10 +552,10 @@ button:disabled {
   .markdown-preview {
     min-height: 320px;
     max-height: none;
+    padding: 22px 16px 28px;
   }
 
   .settings-grid {
     grid-template-columns: 1fr;
   }
 }
-
