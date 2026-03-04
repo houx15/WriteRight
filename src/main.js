@@ -447,6 +447,9 @@ function renderLayout() {
   elements.rightPaneToggle.setAttribute("aria-expanded", String(!layoutState.rightPaneCollapsed));
   elements.toolbarToggle.setAttribute("aria-expanded", String(!layoutState.toolbarHidden));
   elements.markdownToggle.setAttribute("aria-expanded", String(layoutState.markdownViewEnabled));
+
+  elements.leftPaneToggle.textContent = layoutState.leftPaneCollapsed ? "Show Sidebar" : "Hide Sidebar";
+  elements.rightPaneToggle.textContent = layoutState.rightPaneCollapsed ? "Show" : "Hide";
 }
 
 function renderSnapshotOptions() {
@@ -699,7 +702,7 @@ async function startProject(projectData) {
   onboardingDone = true;
   persistStored("onboardingDone", true);
   renderWorkspace();
-  setStatus("Project ready. Shortcuts: Cmd/Ctrl+B I U, Cmd/Ctrl+S, Cmd/Ctrl+Shift+M, Alt+F.");
+  setStatus("Project ready. Shortcuts: Cmd/Ctrl+B I U, Cmd/Ctrl+S, Cmd/Ctrl+\\, Cmd/Ctrl+Shift+\\, Alt+F.");
 }
 
 if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
@@ -861,6 +864,20 @@ document.addEventListener("keydown", (event) => {
     return;
   }
 
+  if (key === "\\") {
+    event.preventDefault();
+    layoutState = toggleLeftPane(layoutState);
+    renderLayout();
+    return;
+  }
+
+  if (event.shiftKey && key === "|") {
+    event.preventDefault();
+    layoutState = toggleRightPane(layoutState);
+    renderLayout();
+    return;
+  }
+
   if (event.shiftKey && key === "m") {
     event.preventDefault();
     elements.markdownToggle.click();
@@ -988,6 +1005,12 @@ elements.closeSettingsButton.addEventListener("click", () => {
   elements.settingsPanel.hidden = true;
 });
 
+elements.settingsPanel.addEventListener("click", (event) => {
+  if (event.target === elements.settingsPanel) {
+    elements.settingsPanel.hidden = true;
+  }
+});
+
 elements.saveSettingsButton.addEventListener("click", async () => {
   settingsState = setRoleModel(settingsState, "writer", elements.writerModelInput.value.trim());
   settingsState = setRoleModel(settingsState, "reviewer", elements.reviewerModelInput.value.trim());
@@ -1109,6 +1132,14 @@ elements.permissionDenyButton.addEventListener("click", () => {
       allowed: false,
       alwaysAllow: false,
     });
+    pendingPermissionResolve = null;
+  }
+});
+
+elements.permissionPrompt.addEventListener("click", (event) => {
+  if (event.target === elements.permissionPrompt && pendingPermissionResolve) {
+    elements.permissionPrompt.hidden = true;
+    pendingPermissionResolve({ allowed: false, alwaysAllow: false });
     pendingPermissionResolve = null;
   }
 });
