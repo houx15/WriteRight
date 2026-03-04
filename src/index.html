@@ -9,29 +9,78 @@
   <body>
     <div id="app">
       <header class="topbar">
-        <div>
-          <h1>WriteRight</h1>
-          <p>Write with AI in one focused workspace.</p>
+        <div class="topbar-left">
+          <button id="leftPaneToggle" type="button" class="ghost icon-only" aria-expanded="true" aria-label="Toggle project pane">
+            ☰
+          </button>
+          <div>
+            <h1>WriteRight</h1>
+            <p>A writing editor designed for AI-first writers.</p>
+          </div>
         </div>
         <div class="topbar-controls">
-          <button id="leftPaneToggle" type="button" class="ghost" aria-expanded="true">Files</button>
-          <button id="toolbarToggle" type="button" class="ghost" aria-expanded="true">Toolbar</button>
-          <button id="markdownToggle" type="button" class="ghost" aria-expanded="false">Markdown</button>
-          <button id="rightPaneToggle" type="button" class="ghost" aria-expanded="true">Agents</button>
+          <button id="rightPaneToggle" type="button" class="ghost" aria-expanded="true">Assistant</button>
           <button id="openSettingsButton" type="button" class="ghost">Settings</button>
-          <span id="projectBadge" class="badge"></span>
+          <span id="projectBadge" class="badge">No project</span>
         </div>
       </header>
 
-      <main id="shell" class="shell">
+      <section id="onboardingView" class="onboarding" aria-label="Onboarding">
+        <article class="onboarding-card">
+          <h2>Start Writing Without Setup Friction</h2>
+          <p>
+            Choose a starting point. You can write immediately, then ask AI to rewrite selected text and review each change safely.
+          </p>
+          <div class="onboarding-actions">
+            <button id="startSampleButton" type="button">Start With Sample Project</button>
+            <button id="startBlankButton" type="button" class="secondary">Start Blank Project</button>
+          </div>
+          <label for="newProjectNameInput">Blank Project Name</label>
+          <input id="newProjectNameInput" type="text" value="My Writing Project" />
+          <ol>
+            <li>Write in the center editor (WYSIWYG).</li>
+            <li>Select text and ask your AI role for help.</li>
+            <li>Accept/reject paragraph changes before apply.</li>
+          </ol>
+        </article>
+      </section>
+
+      <main id="shell" class="shell" hidden>
         <aside id="leftPane" class="panel left-pane" aria-label="Project files and navigation">
-          <h2>Project</h2>
+          <div class="pane-heading">
+            <h2>Documents</h2>
+            <button id="newFileButton" type="button" class="secondary">New</button>
+          </div>
           <div id="fileList" class="file-list"></div>
         </aside>
 
-        <section class="panel editor-panel" aria-label="Writing editor">
-          <div id="editorToolbar" class="editor-toolbar">
-            <label for="editorInput">Current File</label>
+        <section class="editor-panel" aria-label="Writing editor">
+          <div class="editor-meta">
+            <label for="documentTitleInput">Current File</label>
+            <input id="documentTitleInput" type="text" />
+            <div class="editor-view-controls">
+              <button id="toolbarToggle" type="button" class="ghost" aria-expanded="true">Format</button>
+              <button id="markdownToggle" type="button" class="ghost" aria-expanded="false">Markdown</button>
+            </div>
+          </div>
+
+          <div id="editorToolbar" class="editor-toolbar" role="toolbar" aria-label="Formatting">
+            <button type="button" data-command="bold"><strong>B</strong></button>
+            <button type="button" data-command="italic"><em>I</em></button>
+            <button type="button" data-command="underline"><u>U</u></button>
+            <button type="button" data-command="formatBlock" data-value="h1">H1</button>
+            <button type="button" data-command="formatBlock" data-value="h2">H2</button>
+            <button type="button" data-command="insertUnorderedList">• List</button>
+            <button type="button" data-command="formatBlock" data-value="blockquote">Quote</button>
+          </div>
+
+          <div class="editor-surface-wrap">
+            <div id="editorSurface" class="editor-surface" contenteditable="true" spellcheck="true"></div>
+            <textarea id="editorInput" spellcheck="true" hidden></textarea>
+            <pre id="markdownPreview" class="markdown-preview" hidden></pre>
+          </div>
+
+          <div class="editor-bottom-tools">
             <strong id="currentFileLabel"></strong>
             <div class="toolbar-actions">
               <button id="saveSnapshotButton" type="button" class="secondary">Save Point</button>
@@ -39,43 +88,24 @@
               <button id="restoreSnapshotButton" type="button" class="secondary">Restore</button>
             </div>
           </div>
-          <textarea id="editorInput" spellcheck="true"></textarea>
-          <pre id="markdownPreview" class="markdown-preview" hidden></pre>
         </section>
 
         <aside id="rightPane" class="panel ai-panel" aria-label="Role-based agents">
-          <h2>Agents</h2>
-
-          <section class="display-controls">
-            <h3>Display</h3>
-            <label for="themeModeSelect">Theme</label>
-            <select id="themeModeSelect">
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="custom">Custom</option>
-            </select>
-            <label for="customBackgroundInput">Custom Background</label>
-            <input id="customBackgroundInput" type="color" value="#fbfcff" />
-            <label for="fontSizeInput">Font Size</label>
-            <input id="fontSizeInput" type="range" min="14" max="24" step="1" value="19" />
-            <label for="lineHeightInput">Line Height</label>
-            <input id="lineHeightInput" type="range" min="1.3" max="2.2" step="0.05" value="1.74" />
-            <label for="paragraphSpacingInput">Paragraph Spacing</label>
-            <input id="paragraphSpacingInput" type="range" min="0.6" max="2" step="0.05" value="1" />
-          </section>
-
-          <section>
-            <h3>Style Rules</h3>
-            <pre id="styleSummary" class="style-summary"></pre>
-          </section>
+          <div class="pane-heading">
+            <h2>Assistant</h2>
+            <div class="role-tabs">
+              <button class="ghost role-tab active" type="button" data-role="writer">Writer</button>
+              <button class="ghost role-tab" type="button" data-role="reviewer">Reviewer</button>
+              <button class="ghost role-tab" type="button" data-role="grammar">Grammar</button>
+            </div>
+          </div>
 
           <section class="chat-controls">
-            <label for="rewriteInstruction">Rewrite request</label>
+            <label for="rewriteInstruction">Ask selected role</label>
             <textarea
               id="rewriteInstruction"
               rows="3"
-              placeholder="Example: Make selected text more concise and concrete."
+              placeholder="Example: Tighten the selected passage and keep the original tone."
             ></textarea>
             <button id="rewriteButton" type="button">Rewrite Selection</button>
           </section>
@@ -90,47 +120,76 @@
             <h3>Conversation</h3>
             <div id="chatLog" class="chat-log"></div>
           </section>
+
+          <section>
+            <h3>Style Rules</h3>
+            <pre id="styleSummary" class="style-summary"></pre>
+          </section>
         </aside>
       </main>
 
       <section id="settingsPanel" class="settings-panel" hidden aria-label="Settings">
         <h2>Settings</h2>
         <div class="settings-grid">
+          <label for="themeModeSelect">Theme</label>
+          <select id="themeModeSelect">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="custom">Custom</option>
+          </select>
+
+          <label for="customBackgroundInput">Custom Background</label>
+          <input id="customBackgroundInput" type="color" value="#fbfcff" />
+
+          <label for="fontSizeInput">Font Size</label>
+          <input id="fontSizeInput" type="range" min="14" max="24" step="1" value="19" />
+
+          <label for="lineHeightInput">Line Height</label>
+          <input id="lineHeightInput" type="range" min="1.3" max="2.2" step="0.05" value="1.74" />
+
+          <label for="paragraphSpacingInput">Paragraph Spacing</label>
+          <input id="paragraphSpacingInput" type="range" min="0.6" max="2" step="0.05" value="1" />
+
           <label for="writerModelInput">Writer Model</label>
           <input id="writerModelInput" type="text" value="openai:gpt-5" />
+
           <label for="reviewerModelInput">Reviewer Model</label>
           <input id="reviewerModelInput" type="text" value="anthropic:claude-opus-4" />
+
           <label for="grammarModelInput">Grammar Model</label>
           <input id="grammarModelInput" type="text" value="gemini:2.5-pro" />
+
           <label for="providerIdInput">Provider ID</label>
           <input id="providerIdInput" type="text" value="openai" />
+
           <label for="providerBaseUrlInput">Provider Base URL</label>
           <input id="providerBaseUrlInput" type="url" placeholder="https://api.openai.com/v1" />
+
           <label for="providerCompatibilityInput">Compatibility</label>
           <select id="providerCompatibilityInput">
             <option value="openai">OpenAI</option>
             <option value="anthropic">Anthropic</option>
             <option value="gemini">Gemini</option>
           </select>
+
           <label for="providerApiKeyInput">API Key</label>
           <input id="providerApiKeyInput" type="password" placeholder="sk-..." />
         </div>
         <div class="settings-actions">
           <button id="saveSettingsButton" type="button">Save Settings</button>
           <button id="saveApiKeyButton" type="button" class="secondary">Save API Key</button>
-          <button id="testConnectionButton" type="button" class="secondary">Test Writer Connection</button>
+          <button id="testConnectionButton" type="button" class="secondary">Test Active Role Connection</button>
           <button id="closeSettingsButton" type="button" class="secondary">Close</button>
         </div>
         <section>
-          <h3>Role Memory (Writer)</h3>
+          <h3>Role Memory</h3>
           <div id="memoryList" class="memory-list"></div>
         </section>
       </section>
 
       <section id="permissionPrompt" class="permission-prompt" hidden aria-live="polite">
-        <p id="permissionPromptText">
-          Agent wants to read another file for context.
-        </p>
+        <p id="permissionPromptText">Agent wants to read another file for context.</p>
         <label>
           <input id="permissionAlwaysAllowInput" type="checkbox" />
           Always allow for this role in this project
@@ -146,3 +205,4 @@
     <script type="module" src="./main.js"></script>
   </body>
 </html>
+

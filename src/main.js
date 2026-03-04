@@ -1,63 +1,8 @@
 import { isTauriRuntime } from "./bridge/tauri-project.js";
 import {
-  loadSettings as loadSettingsFromTauri,
-  saveSettings as saveSettingsToTauri,
-  setProviderApiKey as setProviderApiKeyInTauri,
-  testProviderConnection,
-} from "./bridge/tauri-settings.js";
-import { formatStyleSummary } from "./core/style-rules.js";
-import {
-  createLayoutState,
-  toggleLeftPane,
-  toggleMarkdownView,
-  toggleRightPane,
-  toggleToolbar,
-} from "./ui/layout-state.js";
-import {
-  createThemeState,
-  setCustomBackground,
-  setSystemPreference,
-  setThemeMode,
-  toThemeCssVars,
-} from "./ui/theme-state.js";
-import {
-  createTypographyState,
-  setFontSize,
-  setLineHeight,
-  setParagraphSpacing,
-  toTypographyCssVars,
-} from "./ui/typography-state.js";
-import {
-  createSettingsState,
-  setConnectionStatus,
-  setProviderConfig,
-  setRoleModel,
-} from "./ui/settings-state.js";
-import {
-  createPermissionState,
-  getPermissionDecision,
-  recordPermissionPromptShown,
-  setAlwaysAllow,
-} from "./ui/permission-state.js";
-import {
-  applyReviewDecision,
-  applyReviewedChanges,
-  createEditorState,
-  createRewriteRequest,
-  setEditorText,
-  switchFile,
-} from "./ui/editor-state.js";
-import {
-  appendMemoryEvent as appendMemoryEventLocal,
-  createMemoryStore,
-  listReadableMemory,
-} from "./core/context-builder.js";
-import {
-  createMetricsState,
-  getAcceptanceRatio as getLocalAcceptanceRatio,
-  incrementMetric,
-  isAiActionAllowed,
-} from "./core/metrics.js";
+  getCrossFilePermission,
+  setCrossFilePermission,
+} from "./bridge/tauri-permissions.js";
 import {
   appendMemoryEvent as appendMemoryEventRemote,
   listMemoryEvents as listMemoryEventsRemote,
@@ -72,9 +17,64 @@ import {
   restoreSnapshot as restoreRemoteSnapshot,
 } from "./bridge/tauri-snapshots.js";
 import {
-  getCrossFilePermission,
-  setCrossFilePermission,
-} from "./bridge/tauri-permissions.js";
+  loadSettings as loadSettingsFromTauri,
+  saveSettings as saveSettingsToTauri,
+  setProviderApiKey as setProviderApiKeyInTauri,
+  testProviderConnection,
+} from "./bridge/tauri-settings.js";
+import {
+  appendMemoryEvent as appendMemoryEventLocal,
+  createMemoryStore,
+  listReadableMemory,
+} from "./core/context-builder.js";
+import {
+  createMetricsState,
+  getAcceptanceRatio as getLocalAcceptanceRatio,
+  incrementMetric,
+  isAiActionAllowed,
+} from "./core/metrics.js";
+import { formatStyleSummary } from "./core/style-rules.js";
+import {
+  applyReviewDecision,
+  applyReviewedChanges,
+  createEditorState,
+  createRewriteRequest,
+  setEditorText,
+  switchFile,
+} from "./ui/editor-state.js";
+import {
+  createLayoutState,
+  toggleLeftPane,
+  toggleMarkdownView,
+  toggleRightPane,
+  toggleToolbar,
+} from "./ui/layout-state.js";
+import {
+  createPermissionState,
+  getPermissionDecision,
+  recordPermissionPromptShown,
+  setAlwaysAllow,
+} from "./ui/permission-state.js";
+import {
+  createSettingsState,
+  setConnectionStatus,
+  setProviderConfig,
+  setRoleModel,
+} from "./ui/settings-state.js";
+import {
+  createThemeState,
+  setCustomBackground,
+  setSystemPreference,
+  setThemeMode,
+  toThemeCssVars,
+} from "./ui/theme-state.js";
+import {
+  createTypographyState,
+  setFontSize,
+  setLineHeight,
+  setParagraphSpacing,
+  toTypographyCssVars,
+} from "./ui/typography-state.js";
 
 const SAMPLE_PROJECT = {
   name: "sample-project",
@@ -101,38 +101,61 @@ const SAMPLE_PROJECT = {
   ],
 };
 
-let state = createEditorState(SAMPLE_PROJECT);
-let layoutState = createLayoutState();
-let themeState = createThemeState(loadStored("theme", {}));
-let typographyState = createTypographyState(loadStored("typography", {}));
-let settingsState = createSettingsState(loadStored("settings", {}));
-let permissionState = createPermissionState();
-const memoryStore = createMemoryStore();
-let pendingPermissionResolve = null;
-let localSnapshots = [];
-let metricsState = createMetricsState();
+function createBlankProject(name) {
+  return {
+    name: name || "My Writing Project",
+    styleRules: {
+      voice: "clear and concrete",
+      audience: "general readers",
+      rules: ["Keep paragraphs focused on one idea."],
+    },
+    files: [
+      {
+        path: "draft-01.md",
+        content: "# Draft 1\n\nStart writing here.",
+      },
+    ],
+  };
+}
 
 const elements = {
-  projectBadge: document.getElementById("projectBadge"),
+  onboardingView: document.getElementById("onboardingView"),
   shell: document.getElementById("shell"),
+  startSampleButton: document.getElementById("startSampleButton"),
+  startBlankButton: document.getElementById("startBlankButton"),
+  newProjectNameInput: document.getElementById("newProjectNameInput"),
+
+  projectBadge: document.getElementById("projectBadge"),
   leftPane: document.getElementById("leftPane"),
   rightPane: document.getElementById("rightPane"),
-  editorToolbar: document.getElementById("editorToolbar"),
-  saveSnapshotButton: document.getElementById("saveSnapshotButton"),
-  snapshotSelect: document.getElementById("snapshotSelect"),
-  restoreSnapshotButton: document.getElementById("restoreSnapshotButton"),
-  markdownPreview: document.getElementById("markdownPreview"),
   leftPaneToggle: document.getElementById("leftPaneToggle"),
   rightPaneToggle: document.getElementById("rightPaneToggle"),
   toolbarToggle: document.getElementById("toolbarToggle"),
   markdownToggle: document.getElementById("markdownToggle"),
   openSettingsButton: document.getElementById("openSettingsButton"),
+
+  fileList: document.getElementById("fileList"),
+  newFileButton: document.getElementById("newFileButton"),
+  documentTitleInput: document.getElementById("documentTitleInput"),
+  currentFileLabel: document.getElementById("currentFileLabel"),
+
+  editorToolbar: document.getElementById("editorToolbar"),
+  editorSurface: document.getElementById("editorSurface"),
+  editorInput: document.getElementById("editorInput"),
+  markdownPreview: document.getElementById("markdownPreview"),
+
+  rewriteInstruction: document.getElementById("rewriteInstruction"),
+  rewriteButton: document.getElementById("rewriteButton"),
+  reviewList: document.getElementById("reviewList"),
+  applyChangesButton: document.getElementById("applyChangesButton"),
+  chatLog: document.getElementById("chatLog"),
+  styleSummary: document.getElementById("styleSummary"),
+
+  saveSnapshotButton: document.getElementById("saveSnapshotButton"),
+  snapshotSelect: document.getElementById("snapshotSelect"),
+  restoreSnapshotButton: document.getElementById("restoreSnapshotButton"),
+
   settingsPanel: document.getElementById("settingsPanel"),
-  permissionPrompt: document.getElementById("permissionPrompt"),
-  permissionPromptText: document.getElementById("permissionPromptText"),
-  permissionAlwaysAllowInput: document.getElementById("permissionAlwaysAllowInput"),
-  permissionAllowButton: document.getElementById("permissionAllowButton"),
-  permissionDenyButton: document.getElementById("permissionDenyButton"),
   closeSettingsButton: document.getElementById("closeSettingsButton"),
   writerModelInput: document.getElementById("writerModelInput"),
   reviewerModelInput: document.getElementById("reviewerModelInput"),
@@ -144,23 +167,36 @@ const elements = {
   saveSettingsButton: document.getElementById("saveSettingsButton"),
   saveApiKeyButton: document.getElementById("saveApiKeyButton"),
   testConnectionButton: document.getElementById("testConnectionButton"),
-  memoryList: document.getElementById("memoryList"),
+
   themeModeSelect: document.getElementById("themeModeSelect"),
   customBackgroundInput: document.getElementById("customBackgroundInput"),
   fontSizeInput: document.getElementById("fontSizeInput"),
   lineHeightInput: document.getElementById("lineHeightInput"),
   paragraphSpacingInput: document.getElementById("paragraphSpacingInput"),
-  fileList: document.getElementById("fileList"),
-  currentFileLabel: document.getElementById("currentFileLabel"),
-  editorInput: document.getElementById("editorInput"),
-  styleSummary: document.getElementById("styleSummary"),
-  rewriteInstruction: document.getElementById("rewriteInstruction"),
-  rewriteButton: document.getElementById("rewriteButton"),
-  reviewList: document.getElementById("reviewList"),
-  applyChangesButton: document.getElementById("applyChangesButton"),
-  chatLog: document.getElementById("chatLog"),
+  memoryList: document.getElementById("memoryList"),
+
+  permissionPrompt: document.getElementById("permissionPrompt"),
+  permissionPromptText: document.getElementById("permissionPromptText"),
+  permissionAlwaysAllowInput: document.getElementById("permissionAlwaysAllowInput"),
+  permissionAllowButton: document.getElementById("permissionAllowButton"),
+  permissionDenyButton: document.getElementById("permissionDenyButton"),
+
+  roleTabs: Array.from(document.querySelectorAll(".role-tab")),
   statusBar: document.getElementById("statusBar"),
 };
+
+let state = createEditorState(SAMPLE_PROJECT);
+let layoutState = createLayoutState();
+let themeState = createThemeState(loadStored("theme", {}));
+let typographyState = createTypographyState(loadStored("typography", {}));
+let settingsState = createSettingsState(loadStored("settings", {}));
+let permissionState = createPermissionState();
+let metricsState = createMetricsState();
+const memoryStore = createMemoryStore();
+let pendingPermissionResolve = null;
+let localSnapshots = [];
+let activeRole = "writer";
+let onboardingDone = loadStored("onboardingDone", false);
 
 function loadStored(key, fallback) {
   try {
@@ -175,12 +211,113 @@ function persistStored(key, value) {
   try {
     localStorage.setItem(`writeright.${key}`, JSON.stringify(value));
   } catch (_error) {
-    // Ignore persistence failures in restricted runtimes.
+    // ignore
   }
 }
 
 function setStatus(message) {
   elements.statusBar.textContent = message;
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function textToHtml(text) {
+  const normalized = String(text || "").replace(/\r\n/g, "\n");
+  const blocks = normalized.split(/\n{2,}/);
+  return blocks
+    .map((block) => `<p>${escapeHtml(block || "").replaceAll("\n", "<br>")}</p>`)
+    .join("");
+}
+
+function htmlToText() {
+  const text = elements.editorSurface.innerText.replace(/\r\n/g, "\n");
+  return text.replace(/\n{3,}/g, "\n\n").trimEnd();
+}
+
+function renderEditorSurfaceFromState() {
+  elements.editorSurface.innerHTML = textToHtml(state.editorText || "");
+  elements.editorInput.value = state.editorText || "";
+  if (layoutState.markdownViewEnabled) {
+    elements.markdownPreview.textContent = state.editorText || "";
+  }
+}
+
+function syncStateFromEditorSurface() {
+  const text = htmlToText();
+  state = setEditorText(state, text);
+  elements.editorInput.value = state.editorText;
+  if (layoutState.markdownViewEnabled) {
+    elements.markdownPreview.textContent = state.editorText;
+  }
+}
+
+function getEditorSelectionOffsets() {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) {
+    return null;
+  }
+  const range = selection.getRangeAt(0);
+  if (!elements.editorSurface.contains(range.commonAncestorContainer)) {
+    return null;
+  }
+
+  const preRange = range.cloneRange();
+  preRange.selectNodeContents(elements.editorSurface);
+  preRange.setEnd(range.startContainer, range.startOffset);
+  const start = preRange.toString().length;
+  const selectedText = range.toString();
+  const end = start + selectedText.length;
+
+  return { start, end, selectedText };
+}
+
+function nextFileName(files) {
+  const pattern = /^draft-(\d+)\.md$/;
+  let max = 0;
+  for (const file of files) {
+    const match = file.path.match(pattern);
+    if (match) {
+      max = Math.max(max, Number(match[1]));
+    }
+  }
+  return `draft-${String(max + 1).padStart(2, "0")}.md`;
+}
+
+function addFile(currentState, path, content) {
+  return {
+    ...currentState,
+    files: [...currentState.files, { path, content }],
+    currentFilePath: path,
+    editorText: content,
+    activeReview: null,
+    lastError: null,
+  };
+}
+
+function renameCurrentFile(currentState, nextPath) {
+  const sanitized = nextPath.trim();
+  if (!sanitized) {
+    return { ...currentState, lastError: "File name cannot be empty." };
+  }
+  const withExtension = sanitized.endsWith(".md") ? sanitized : `${sanitized}.md`;
+  const duplicate = currentState.files.find((file) => file.path === withExtension);
+  if (duplicate && duplicate.path !== currentState.currentFilePath) {
+    return { ...currentState, lastError: "A file with this name already exists." };
+  }
+
+  return {
+    ...currentState,
+    files: currentState.files.map((file) =>
+      file.path === currentState.currentFilePath ? { ...file, path: withExtension } : file,
+    ),
+    currentFilePath: withExtension,
+    lastError: null,
+  };
 }
 
 function renderFileList() {
@@ -193,8 +330,10 @@ function renderFileList() {
       button.classList.add("active");
     }
     button.textContent = file.path;
-    button.addEventListener("click", () => {
+    button.addEventListener("click", async () => {
       state = switchFile(state, file.path);
+      renderEditorSurfaceFromState();
+      await loadSnapshotsForCurrentFile();
       render();
       setStatus(`Opened ${file.path}`);
     });
@@ -205,7 +344,7 @@ function renderFileList() {
 function renderChatLog() {
   if (state.chatMessages.length === 0) {
     elements.chatLog.innerHTML =
-      '<p class="chat-message"><strong>Assistant:</strong> Select text and ask for a rewrite.</p>';
+      '<p class="chat-message"><strong>Assistant:</strong> Select text, choose a role, and ask for a rewrite.</p>';
     return;
   }
 
@@ -220,7 +359,7 @@ function renderChatLog() {
 function renderReviewList() {
   if (!state.activeReview) {
     elements.reviewList.innerHTML =
-      '<p class="chat-message"><strong>Assistant:</strong> No pending diff review.</p>';
+      '<p class="chat-message"><strong>Assistant:</strong> No pending paragraph review.</p>';
     elements.applyChangesButton.disabled = true;
     return;
   }
@@ -235,7 +374,6 @@ function renderReviewList() {
 
   elements.applyChangesButton.disabled = false;
   elements.reviewList.innerHTML = "";
-
   for (const change of reviewChanges) {
     const container = document.createElement("article");
     container.className = "review-item";
@@ -263,16 +401,19 @@ function renderReviewList() {
   }
 }
 
+function renderRoleTabs() {
+  for (const button of elements.roleTabs) {
+    button.classList.toggle("active", button.dataset.role === activeRole);
+  }
+}
+
 function renderLayout() {
   elements.shell.classList.toggle("left-collapsed", layoutState.leftPaneCollapsed);
   elements.shell.classList.toggle("right-collapsed", layoutState.rightPaneCollapsed);
-  elements.leftPane.hidden = layoutState.leftPaneCollapsed;
-  elements.rightPane.hidden = layoutState.rightPaneCollapsed;
-
   elements.editorToolbar.classList.toggle("hidden", layoutState.toolbarHidden);
 
   const markdownEnabled = layoutState.markdownViewEnabled;
-  elements.editorInput.hidden = markdownEnabled;
+  elements.editorSurface.hidden = markdownEnabled;
   elements.markdownPreview.hidden = !markdownEnabled;
   if (markdownEnabled) {
     elements.markdownPreview.textContent = state.editorText;
@@ -282,6 +423,33 @@ function renderLayout() {
   elements.rightPaneToggle.setAttribute("aria-expanded", String(!layoutState.rightPaneCollapsed));
   elements.toolbarToggle.setAttribute("aria-expanded", String(!layoutState.toolbarHidden));
   elements.markdownToggle.setAttribute("aria-expanded", String(layoutState.markdownViewEnabled));
+}
+
+function renderSnapshotOptions() {
+  const previousValue = elements.snapshotSelect.value;
+  elements.snapshotSelect.innerHTML = "";
+  const currentFileSnapshots = localSnapshots.filter(
+    (snapshot) => snapshot.filePath === (state.currentFilePath || "draft-01.md"),
+  );
+
+  if (currentFileSnapshots.length === 0) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No save points";
+    elements.snapshotSelect.appendChild(option);
+    return;
+  }
+
+  for (const snapshot of currentFileSnapshots) {
+    const option = document.createElement("option");
+    option.value = snapshot.id;
+    option.textContent = `${snapshot.reason} · ${new Date(snapshot.createdAt).toLocaleString()}`;
+    elements.snapshotSelect.appendChild(option);
+  }
+
+  if (previousValue) {
+    elements.snapshotSelect.value = previousValue;
+  }
 }
 
 function applyDesignTokens() {
@@ -304,99 +472,82 @@ function hydrateSettingsInputs() {
   elements.grammarModelInput.value = settingsState.roleModels.grammar || "";
 }
 
-function renderLocalMemory() {
-  const lines = listReadableMemory(memoryStore, {
+function renderMemoryList() {
+  const localLines = listReadableMemory(memoryStore, {
     projectId: state.projectName,
-    role: "writer",
+    role: activeRole,
   });
-  elements.memoryList.textContent = lines.length > 0 ? lines.join("\n") : "No memory captured yet.";
+  elements.memoryList.textContent = localLines.length
+    ? localLines.join("\n")
+    : `No memory captured yet for ${activeRole}.`;
 }
 
-function renderSnapshotOptions() {
-  const previousValue = elements.snapshotSelect.value;
-  elements.snapshotSelect.innerHTML = "";
-
-  for (const snapshot of localSnapshots) {
-    const option = document.createElement("option");
-    option.value = snapshot.id;
-    option.textContent = `${snapshot.reason} · ${new Date(snapshot.createdAt).toLocaleString()}`;
-    elements.snapshotSelect.appendChild(option);
+async function loadSnapshotsForCurrentFile() {
+  const filePath = state.currentFilePath || "draft-01.md";
+  if (!isTauriRuntime()) {
+    renderSnapshotOptions();
+    return;
   }
 
-  if (localSnapshots.length === 0) {
-    const emptyOption = document.createElement("option");
-    emptyOption.value = "";
-    emptyOption.textContent = "No save points";
-    elements.snapshotSelect.appendChild(emptyOption);
+  try {
+    const remote = await listRemoteSnapshots(state.projectName, filePath);
+    localSnapshots = [
+      ...localSnapshots.filter((snapshot) => snapshot.filePath !== filePath),
+      ...remote.map((snapshot) => ({
+        id: snapshot.id,
+        filePath: snapshot.filePath,
+        content: snapshot.content,
+        reason: snapshot.reason,
+        createdAt: snapshot.createdAt,
+      })),
+    ];
+  } catch (_error) {
+    // Keep local snapshots.
   }
-
-  if (previousValue) {
-    elements.snapshotSelect.value = previousValue;
-  }
+  renderSnapshotOptions();
 }
 
 async function captureSnapshot(reason, content) {
   const payload = {
     projectId: state.projectName,
-    filePath: state.currentFilePath || "draft.md",
+    filePath: state.currentFilePath || "draft-01.md",
     content,
     reason,
   };
 
   if (isTauriRuntime()) {
     try {
-      const remoteSnapshot = await createRemoteSnapshot(
+      const snapshot = await createRemoteSnapshot(
         payload.projectId,
         payload.filePath,
         payload.content,
         payload.reason,
       );
-      const remoteList = await listRemoteSnapshots(payload.projectId, payload.filePath);
-      localSnapshots = remoteList.map((snapshot) => ({
-        id: snapshot.id,
-        reason: snapshot.reason,
-        content: snapshot.content,
-        createdAt: snapshot.createdAt,
-      }));
-      renderSnapshotOptions();
-      return remoteSnapshot;
+      localSnapshots = [
+        ...localSnapshots.filter((item) => item.filePath !== payload.filePath),
+        {
+          id: snapshot.id,
+          filePath: snapshot.filePath,
+          content: snapshot.content,
+          reason: snapshot.reason,
+          createdAt: snapshot.createdAt,
+        },
+      ];
+      await loadSnapshotsForCurrentFile();
+      return;
     } catch (_error) {
-      // Fall through to local snapshots when desktop persistence fails.
+      // fall back to local snapshots
     }
   }
 
-  const localSnapshot = {
+  localSnapshots.unshift({
     id: `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
-    reason,
-    content,
+    filePath: payload.filePath,
+    content: payload.content,
+    reason: payload.reason,
     createdAt: new Date().toISOString(),
-  };
-  localSnapshots = [localSnapshot, ...localSnapshots].slice(0, 100);
+  });
   renderSnapshotOptions();
-  return localSnapshot;
-}
-
-async function recordMetricEvent(metricKey) {
-  metricsState = incrementMetric(metricsState, metricKey);
-  if (isTauriRuntime()) {
-    try {
-      await recordRemoteMetric(state.projectName, metricKey);
-    } catch (_error) {
-      // Keep local metric state when desktop persistence fails.
-    }
-  }
-}
-
-async function getAcceptanceRatio() {
-  if (isTauriRuntime()) {
-    try {
-      const result = await getRemoteAcceptanceRatio(state.projectName);
-      return result.acceptanceRatio || 0;
-    } catch (_error) {
-      // Use local metric fallback.
-    }
-  }
-  return getLocalAcceptanceRatio(metricsState);
 }
 
 function waitForPermissionDecision(promptText) {
@@ -409,13 +560,13 @@ function waitForPermissionDecision(promptText) {
 }
 
 async function ensureCrossFilePermissionIfNeeded(instruction) {
-  if (!/context|other file|chapter/i.test(instruction || "")) {
+  if (!/context|other file|chapter|another document/i.test(instruction || "")) {
     return true;
   }
 
   const key = {
     projectId: state.projectName,
-    role: "writer",
+    role: activeRole,
     permissionType: "cross_file_read",
   };
 
@@ -426,7 +577,7 @@ async function ensureCrossFilePermissionIfNeeded(instruction) {
         return true;
       }
     } catch (_error) {
-      // Fall through to local prompt state.
+      // fall through
     }
   }
 
@@ -437,42 +588,44 @@ async function ensureCrossFilePermissionIfNeeded(instruction) {
 
   permissionState = recordPermissionPromptShown(permissionState, key);
   const response = await waitForPermissionDecision(
-    "Agent wants to read other files for better context. Allow this request?",
+    "Assistant wants to read another document for better context. Allow?",
   );
+
   if (response.alwaysAllow) {
     permissionState = setAlwaysAllow(permissionState, { ...key, value: true });
     if (isTauriRuntime()) {
       try {
         await setCrossFilePermission(key.projectId, key.role, true);
       } catch (_error) {
-        // Local permission remains active.
+        // local permission is still set
       }
     }
   }
+
   return response.allowed;
 }
 
-function render() {
-  elements.projectBadge.textContent = state.projectName;
-  elements.currentFileLabel.textContent = state.currentFilePath ?? "(no file)";
-  elements.styleSummary.textContent = formatStyleSummary(state.styleRules);
-
-  if (elements.editorInput.value !== state.editorText) {
-    elements.editorInput.value = state.editorText;
+async function recordMetricEvent(metricKey) {
+  metricsState = incrementMetric(metricsState, metricKey);
+  if (isTauriRuntime()) {
+    try {
+      await recordRemoteMetric(state.projectName, metricKey);
+    } catch (_error) {
+      // local fallback
+    }
   }
+}
 
-  renderFileList();
-  renderReviewList();
-  renderChatLog();
-  renderLayout();
-  applyDesignTokens();
-  hydrateSettingsInputs();
-  renderLocalMemory();
-  renderSnapshotOptions();
-
-  if (state.lastError) {
-    setStatus(state.lastError);
+async function getAcceptanceRatio() {
+  if (isTauriRuntime()) {
+    try {
+      const ratio = await getRemoteAcceptanceRatio(state.projectName);
+      return ratio.acceptanceRatio || 0;
+    } catch (_error) {
+      // local fallback
+    }
   }
+  return getLocalAcceptanceRatio(metricsState);
 }
 
 function simulateRewrite(selectedText, { instruction }) {
@@ -486,125 +639,55 @@ function simulateRewrite(selectedText, { instruction }) {
   }
 
   if (/stronger|clear/i.test(instruction)) {
-    return `${concise} This version emphasizes a clearer claim.`;
+    return `${concise} This revision sharpens the core claim.`;
   }
 
   return `${concise} (revised)`;
 }
 
-elements.editorInput.addEventListener("input", (event) => {
-  state = setEditorText(state, event.target.value);
-  if (layoutState.markdownViewEnabled) {
-    elements.markdownPreview.textContent = state.editorText;
-  }
-  setStatus("Draft updated");
+function renderWorkspace() {
+  elements.projectBadge.textContent = state.projectName || "No project";
+  elements.currentFileLabel.textContent = state.currentFilePath || "(no file)";
+  elements.documentTitleInput.value = state.currentFilePath || "";
+  elements.styleSummary.textContent = formatStyleSummary(state.styleRules);
+
+  renderFileList();
+  renderReviewList();
+  renderChatLog();
+  renderRoleTabs();
+  renderLayout();
+  renderSnapshotOptions();
+  applyDesignTokens();
+  hydrateSettingsInputs();
+  renderMemoryList();
+}
+
+function setOnboardingVisible(visible) {
+  elements.onboardingView.hidden = !visible;
+  elements.shell.hidden = visible;
+}
+
+async function startProject(projectData) {
+  state = createEditorState(projectData);
+  renderEditorSurfaceFromState();
+  await loadSnapshotsForCurrentFile();
+  setOnboardingVisible(false);
+  onboardingDone = true;
+  persistStored("onboardingDone", true);
+  renderWorkspace();
+  setStatus("Project ready.");
+}
+
+if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
+  themeState = setSystemPreference(themeState, "dark");
+}
+
+elements.startSampleButton.addEventListener("click", async () => {
+  await startProject(SAMPLE_PROJECT);
 });
 
-elements.rewriteButton.addEventListener("click", async () => {
-  const instruction = elements.rewriteInstruction.value;
-  if (!isAiActionAllowed({ online: navigator.onLine })) {
-    setStatus("AI actions are unavailable while offline.");
-    return;
-  }
-
-  const permissionGranted = await ensureCrossFilePermissionIfNeeded(instruction);
-  if (!permissionGranted) {
-    setStatus("Cross-file context request denied.");
-    return;
-  }
-
-  state = createRewriteRequest(state, {
-    selectionStart: elements.editorInput.selectionStart,
-    selectionEnd: elements.editorInput.selectionEnd,
-    instruction,
-    rewriteSelection: simulateRewrite,
-  });
-
-  if (!state.lastError) {
-    await recordMetricEvent("suggestion_created");
-    appendMemoryEventLocal(memoryStore, {
-      projectId: state.projectName,
-      role: "writer",
-      content: `Rewrite request: ${instruction || "Improve this text."}`,
-    });
-    if (isTauriRuntime()) {
-      try {
-        await appendMemoryEventRemote(
-          state.projectName,
-          "writer",
-          `Rewrite request: ${instruction || "Improve this text."}`,
-        );
-      } catch (_error) {
-        // Keep local memory as fallback when desktop persistence fails.
-      }
-    }
-  }
-
-  render();
-});
-
-elements.applyChangesButton.addEventListener("click", async () => {
-  const reviewSnapshot = state.activeReview;
-  const beforeApplyText = state.editorText;
-  state = applyReviewedChanges(state);
-  render();
-  if (state.activeReview) {
-    setStatus(state.lastError || "Review required.");
-    return;
-  }
-
-  if (reviewSnapshot) {
-    const acceptedCount = reviewSnapshot.changes.filter(
-      (change) => change.type !== "unchanged" && change.decision === "accept",
-    ).length;
-    const rejectedCount = reviewSnapshot.changes.filter(
-      (change) => change.type !== "unchanged" && change.decision === "reject",
-    ).length;
-    for (let index = 0; index < acceptedCount; index += 1) {
-      await recordMetricEvent("suggestion_accepted");
-    }
-    for (let index = 0; index < rejectedCount; index += 1) {
-      await recordMetricEvent("suggestion_rejected");
-    }
-  }
-
-  await captureSnapshot("auto-ai-apply", beforeApplyText);
-  const ratio = await getAcceptanceRatio();
-  setStatus(`Accepted paragraph changes applied. Acceptance rate: ${(ratio * 100).toFixed(0)}%.`);
-});
-
-elements.saveSnapshotButton.addEventListener("click", async () => {
-  await captureSnapshot("manual-save", state.editorText);
-  setStatus("Save point created.");
-});
-
-elements.restoreSnapshotButton.addEventListener("click", async () => {
-  const selectedId = elements.snapshotSelect.value;
-  if (!selectedId) {
-    setStatus("No snapshot selected.");
-    return;
-  }
-
-  if (isTauriRuntime()) {
-    try {
-      const snapshot = await restoreRemoteSnapshot(selectedId);
-      state = setEditorText(state, snapshot.content);
-      render();
-      setStatus("Snapshot restored.");
-      return;
-    } catch (_error) {
-      // Fall back to local snapshot list.
-    }
-  }
-
-  const local = localSnapshots.find((snapshot) => snapshot.id === selectedId);
-  if (!local) {
-    setStatus("Unable to restore selected snapshot.");
-    return;
-  }
-  state = setEditorText(state, local.content);
-  render();
-  setStatus("Snapshot restored.");
+elements.startBlankButton.addEventListener("click", async () => {
+  await startProject(createBlankProject(elements.newProjectNameInput.value.trim()));
 });
 
 elements.leftPaneToggle.addEventListener("click", () => {
@@ -627,8 +710,254 @@ elements.markdownToggle.addEventListener("click", () => {
   renderLayout();
 });
 
-if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
-  themeState = setSystemPreference(themeState, "dark");
+elements.newFileButton.addEventListener("click", async () => {
+  const path = nextFileName(state.files);
+  state = addFile(state, path, "# New Draft\n\nStart writing.");
+  renderEditorSurfaceFromState();
+  await loadSnapshotsForCurrentFile();
+  renderWorkspace();
+  setStatus(`Created ${path}`);
+});
+
+elements.documentTitleInput.addEventListener("change", async () => {
+  state = renameCurrentFile(state, elements.documentTitleInput.value);
+  renderWorkspace();
+  await loadSnapshotsForCurrentFile();
+  if (state.lastError) {
+    setStatus(state.lastError);
+  } else {
+    setStatus(`Renamed to ${state.currentFilePath}`);
+  }
+});
+
+elements.editorToolbar.addEventListener("click", (event) => {
+  const target = event.target.closest("button[data-command]");
+  if (!target) {
+    return;
+  }
+  const command = target.dataset.command;
+  const value = target.dataset.value;
+  elements.editorSurface.focus();
+  document.execCommand(command, false, value || null);
+  syncStateFromEditorSurface();
+});
+
+elements.editorSurface.addEventListener("input", () => {
+  syncStateFromEditorSurface();
+  setStatus("Draft updated.");
+});
+
+elements.rewriteButton.addEventListener("click", async () => {
+  if (!isAiActionAllowed({ online: navigator.onLine })) {
+    setStatus("AI actions are unavailable while offline.");
+    return;
+  }
+
+  syncStateFromEditorSurface();
+  const selection = getEditorSelectionOffsets();
+  if (!selection || selection.end <= selection.start) {
+    setStatus("Select text before requesting an AI rewrite.");
+    return;
+  }
+
+  const instruction = elements.rewriteInstruction.value;
+  const permissionGranted = await ensureCrossFilePermissionIfNeeded(instruction);
+  if (!permissionGranted) {
+    setStatus("Cross-file context request denied.");
+    return;
+  }
+
+  state = createRewriteRequest(state, {
+    selectionStart: selection.start,
+    selectionEnd: selection.end,
+    instruction,
+    rewriteSelection: simulateRewrite,
+  });
+
+  if (!state.lastError) {
+    await recordMetricEvent("suggestion_created");
+    appendMemoryEventLocal(memoryStore, {
+      projectId: state.projectName,
+      role: activeRole,
+      content: `Rewrite request: ${instruction || "Improve this text."}`,
+    });
+    if (isTauriRuntime()) {
+      try {
+        await appendMemoryEventRemote(
+          state.projectName,
+          activeRole,
+          `Rewrite request: ${instruction || "Improve this text."}`,
+        );
+      } catch (_error) {
+        // local fallback
+      }
+    }
+  }
+
+  renderWorkspace();
+  if (state.lastError) {
+    setStatus(state.lastError);
+  } else {
+    setStatus("Rewrite prepared. Review paragraph changes.");
+  }
+});
+
+elements.applyChangesButton.addEventListener("click", async () => {
+  const reviewSnapshot = state.activeReview;
+  const beforeApplyText = state.editorText;
+  state = applyReviewedChanges(state);
+  if (state.activeReview) {
+    renderWorkspace();
+    setStatus(state.lastError || "Review is required.");
+    return;
+  }
+
+  if (reviewSnapshot) {
+    const acceptedCount = reviewSnapshot.changes.filter(
+      (change) => change.type !== "unchanged" && change.decision === "accept",
+    ).length;
+    const rejectedCount = reviewSnapshot.changes.filter(
+      (change) => change.type !== "unchanged" && change.decision === "reject",
+    ).length;
+    for (let index = 0; index < acceptedCount; index += 1) {
+      await recordMetricEvent("suggestion_accepted");
+    }
+    for (let index = 0; index < rejectedCount; index += 1) {
+      await recordMetricEvent("suggestion_rejected");
+    }
+  }
+
+  renderEditorSurfaceFromState();
+  await captureSnapshot("auto-ai-apply", beforeApplyText);
+  renderWorkspace();
+  const ratio = await getAcceptanceRatio();
+  setStatus(`Applied accepted changes. Acceptance rate: ${(ratio * 100).toFixed(0)}%.`);
+});
+
+elements.saveSnapshotButton.addEventListener("click", async () => {
+  syncStateFromEditorSurface();
+  await captureSnapshot("manual-save", state.editorText);
+  renderWorkspace();
+  setStatus("Manual save point created.");
+});
+
+elements.restoreSnapshotButton.addEventListener("click", async () => {
+  const selectedId = elements.snapshotSelect.value;
+  if (!selectedId) {
+    setStatus("No snapshot selected.");
+    return;
+  }
+
+  let restoredContent = null;
+  if (isTauriRuntime()) {
+    try {
+      const snapshot = await restoreRemoteSnapshot(selectedId);
+      restoredContent = snapshot.content;
+    } catch (_error) {
+      // local fallback
+    }
+  }
+
+  if (restoredContent === null) {
+    const local = localSnapshots.find((snapshot) => snapshot.id === selectedId);
+    if (!local) {
+      setStatus("Unable to restore snapshot.");
+      return;
+    }
+    restoredContent = local.content;
+  }
+
+  state = setEditorText(state, restoredContent);
+  renderEditorSurfaceFromState();
+  renderWorkspace();
+  setStatus("Snapshot restored.");
+});
+
+elements.openSettingsButton.addEventListener("click", async () => {
+  if (isTauriRuntime()) {
+    try {
+      settingsState = createSettingsState(await loadSettingsFromTauri());
+      const memoryEvents = await listMemoryEventsRemote(state.projectName, activeRole);
+      elements.memoryList.textContent = memoryEvents.length
+        ? memoryEvents.map((event) => `[${event.createdAt}] ${event.content}`).join("\n")
+        : `No memory captured yet for ${activeRole}.`;
+    } catch (_error) {
+      renderMemoryList();
+    }
+  } else {
+    renderMemoryList();
+  }
+  elements.settingsPanel.hidden = false;
+  hydrateSettingsInputs();
+});
+
+elements.closeSettingsButton.addEventListener("click", () => {
+  elements.settingsPanel.hidden = true;
+});
+
+elements.saveSettingsButton.addEventListener("click", async () => {
+  settingsState = setRoleModel(settingsState, "writer", elements.writerModelInput.value.trim());
+  settingsState = setRoleModel(settingsState, "reviewer", elements.reviewerModelInput.value.trim());
+  settingsState = setRoleModel(settingsState, "grammar", elements.grammarModelInput.value.trim());
+  settingsState = setProviderConfig(settingsState, elements.providerIdInput.value.trim(), {
+    baseUrl: elements.providerBaseUrlInput.value.trim() || null,
+    compatibility: elements.providerCompatibilityInput.value,
+  });
+  persistStored("settings", settingsState);
+
+  if (isTauriRuntime()) {
+    try {
+      await saveSettingsToTauri(settingsState);
+    } catch (_error) {
+      setStatus("Saved local settings. Desktop sync unavailable.");
+      return;
+    }
+  }
+  setStatus("Settings saved.");
+});
+
+elements.saveApiKeyButton.addEventListener("click", async () => {
+  const providerId = elements.providerIdInput.value.trim();
+  const apiKey = elements.providerApiKeyInput.value;
+  if (!providerId || !apiKey) {
+    setStatus("Provider ID and API key are required.");
+    return;
+  }
+  if (!isTauriRuntime()) {
+    setStatus("API key save is available only in the desktop app.");
+    return;
+  }
+
+  try {
+    await setProviderApiKeyInTauri(providerId, apiKey);
+    elements.providerApiKeyInput.value = "";
+    setStatus("API key saved to secure storage.");
+  } catch (_error) {
+    setStatus("Unable to save API key.");
+  }
+});
+
+elements.testConnectionButton.addEventListener("click", async () => {
+  if (!isTauriRuntime()) {
+    setStatus("Connection tests require desktop runtime.");
+    return;
+  }
+  try {
+    const result = await testProviderConnection(activeRole);
+    settingsState = setConnectionStatus(settingsState, activeRole, result);
+    setStatus(result.ok ? `${activeRole} connection OK (${result.provider})` : `${activeRole} failed: ${result.message}`);
+  } catch (_error) {
+    setStatus("Connection test failed.");
+  }
+});
+
+for (const roleTab of elements.roleTabs) {
+  roleTab.addEventListener("click", () => {
+    activeRole = roleTab.dataset.role;
+    renderRoleTabs();
+    renderMemoryList();
+    setStatus(`Role switched to ${activeRole}.`);
+  });
 }
 
 elements.themeModeSelect.addEventListener("change", (event) => {
@@ -669,85 +998,6 @@ elements.paragraphSpacingInput.addEventListener("input", (event) => {
   applyDesignTokens();
 });
 
-elements.openSettingsButton.addEventListener("click", async () => {
-  if (isTauriRuntime()) {
-    try {
-      settingsState = createSettingsState(await loadSettingsFromTauri());
-      const events = await listMemoryEventsRemote(state.projectName, "writer");
-      elements.memoryList.textContent = events.length
-        ? events.map((event) => `[${event.createdAt}] ${event.content}`).join("\n")
-        : "No memory captured yet.";
-    } catch (_error) {
-      // Keep local settings if tauri command is unavailable.
-      renderLocalMemory();
-    }
-  } else {
-    renderLocalMemory();
-  }
-  elements.settingsPanel.hidden = false;
-  hydrateSettingsInputs();
-});
-
-elements.closeSettingsButton.addEventListener("click", () => {
-  elements.settingsPanel.hidden = true;
-});
-
-elements.saveSettingsButton.addEventListener("click", async () => {
-  settingsState = setRoleModel(settingsState, "writer", elements.writerModelInput.value.trim());
-  settingsState = setRoleModel(settingsState, "reviewer", elements.reviewerModelInput.value.trim());
-  settingsState = setRoleModel(settingsState, "grammar", elements.grammarModelInput.value.trim());
-  settingsState = setProviderConfig(settingsState, elements.providerIdInput.value.trim(), {
-    baseUrl: elements.providerBaseUrlInput.value.trim() || null,
-    compatibility: elements.providerCompatibilityInput.value,
-  });
-  persistStored("settings", settingsState);
-
-  if (isTauriRuntime()) {
-    try {
-      await saveSettingsToTauri(settingsState);
-    } catch (_error) {
-      setStatus("Saved local settings. Desktop sync is unavailable.");
-      return;
-    }
-  }
-  setStatus("Settings saved.");
-});
-
-elements.saveApiKeyButton.addEventListener("click", async () => {
-  const providerId = elements.providerIdInput.value.trim();
-  const apiKey = elements.providerApiKeyInput.value;
-  if (!providerId || !apiKey) {
-    setStatus("Provider ID and API key are required.");
-    return;
-  }
-  if (!isTauriRuntime()) {
-    setStatus("API key save is available only in the desktop app.");
-    return;
-  }
-
-  try {
-    await setProviderApiKeyInTauri(providerId, apiKey);
-    elements.providerApiKeyInput.value = "";
-    setStatus("API key saved to secure storage.");
-  } catch (_error) {
-    setStatus("Unable to save API key.");
-  }
-});
-
-elements.testConnectionButton.addEventListener("click", async () => {
-  if (!isTauriRuntime()) {
-    setStatus("Connection tests require the desktop app.");
-    return;
-  }
-  try {
-    const result = await testProviderConnection("writer");
-    settingsState = setConnectionStatus(settingsState, "writer", result);
-    setStatus(result.ok ? `Connection OK (${result.provider})` : `Connection failed: ${result.message}`);
-  } catch (_error) {
-    setStatus("Connection test failed.");
-  }
-});
-
 elements.permissionAllowButton.addEventListener("click", () => {
   elements.permissionPrompt.hidden = true;
   if (pendingPermissionResolve) {
@@ -770,5 +1020,18 @@ elements.permissionDenyButton.addEventListener("click", () => {
   }
 });
 
-render();
-setStatus(isTauriRuntime() ? "WriteRight ready (desktop backend connected)" : "WriteRight ready");
+if (onboardingDone) {
+  startProject(SAMPLE_PROJECT).catch(() => {
+    setOnboardingVisible(true);
+    setStatus("Start a project to begin writing.");
+  });
+} else {
+  setOnboardingVisible(true);
+  applyDesignTokens();
+  setStatus("Welcome. Start a project to begin.");
+}
+
+if (isTauriRuntime()) {
+  setStatus("Desktop backend connected.");
+}
+

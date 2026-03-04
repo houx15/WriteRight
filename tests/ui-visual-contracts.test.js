@@ -8,6 +8,8 @@ test("index.html includes fold and view toggle controls", async () => {
   assert.match(html, /id="rightPaneToggle"/);
   assert.match(html, /id="toolbarToggle"/);
   assert.match(html, /id="markdownToggle"/);
+  assert.match(html, /id="editorSurface"/);
+  assert.match(html, /id="onboardingView"/);
 });
 
 test("styles include focus-visible and collapsed pane contracts", async () => {
@@ -15,5 +17,6 @@ test("styles include focus-visible and collapsed pane contracts", async () => {
   assert.match(css, /:focus-visible/);
   assert.match(css, /\.shell\.left-collapsed/);
   assert.match(css, /\.shell\.right-collapsed/);
+  assert.match(css, /\.editor-surface/);
+  assert.match(css, /\.onboarding-card/);
 });
-
