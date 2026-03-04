@@ -157,6 +157,12 @@ const elements = {
 
   settingsPanel: document.getElementById("settingsPanel"),
   closeSettingsButton: document.getElementById("closeSettingsButton"),
+  prefsTabAppearance: document.getElementById("prefsTabAppearance"),
+  prefsTabAi: document.getElementById("prefsTabAi"),
+  prefsTabGeneral: document.getElementById("prefsTabGeneral"),
+  prefsPanelAppearance: document.getElementById("prefsPanelAppearance"),
+  prefsPanelAi: document.getElementById("prefsPanelAi"),
+  prefsPanelGeneral: document.getElementById("prefsPanelGeneral"),
   writerModelInput: document.getElementById("writerModelInput"),
   reviewerModelInput: document.getElementById("reviewerModelInput"),
   grammarModelInput: document.getElementById("grammarModelInput"),
@@ -196,6 +202,7 @@ const memoryStore = createMemoryStore();
 let pendingPermissionResolve = null;
 let localSnapshots = [];
 let activeRole = "writer";
+let activePreferencesTab = "appearance";
 let onboardingDone = loadStored("onboardingDone", false);
 
 function loadStored(key, fallback) {
@@ -217,6 +224,15 @@ function persistStored(key, value) {
 
 function setStatus(message) {
   elements.statusBar.textContent = message;
+}
+
+function setButtonLabel(button, text) {
+  const labelNode = button.querySelector(".button-label");
+  if (labelNode) {
+    labelNode.textContent = text;
+    return;
+  }
+  button.textContent = text;
 }
 
 function escapeHtml(value) {
@@ -448,8 +464,19 @@ function renderLayout() {
   elements.toolbarToggle.setAttribute("aria-expanded", String(!layoutState.toolbarHidden));
   elements.markdownToggle.setAttribute("aria-expanded", String(layoutState.markdownViewEnabled));
 
-  elements.leftPaneToggle.textContent = layoutState.leftPaneCollapsed ? "Show Sidebar" : "Hide Sidebar";
-  elements.rightPaneToggle.textContent = layoutState.rightPaneCollapsed ? "Show" : "Hide";
+  setButtonLabel(elements.leftPaneToggle, layoutState.leftPaneCollapsed ? "Show Sidebar" : "Hide Sidebar");
+  setButtonLabel(elements.rightPaneToggle, layoutState.rightPaneCollapsed ? "Show" : "Hide");
+}
+
+function setPreferencesTab(tab) {
+  activePreferencesTab = tab;
+  elements.prefsTabAppearance.classList.toggle("active", tab === "appearance");
+  elements.prefsTabAi.classList.toggle("active", tab === "ai");
+  elements.prefsTabGeneral.classList.toggle("active", tab === "general");
+
+  elements.prefsPanelAppearance.hidden = tab !== "appearance";
+  elements.prefsPanelAi.hidden = tab !== "ai";
+  elements.prefsPanelGeneral.hidden = tab !== "general";
 }
 
 function renderSnapshotOptions() {
@@ -997,6 +1024,7 @@ elements.openSettingsButton.addEventListener("click", async () => {
   } else {
     renderMemoryList();
   }
+  setPreferencesTab(activePreferencesTab);
   elements.settingsPanel.hidden = false;
   hydrateSettingsInputs();
 });
@@ -1009,6 +1037,18 @@ elements.settingsPanel.addEventListener("click", (event) => {
   if (event.target === elements.settingsPanel) {
     elements.settingsPanel.hidden = true;
   }
+});
+
+elements.prefsTabAppearance.addEventListener("click", () => {
+  setPreferencesTab("appearance");
+});
+
+elements.prefsTabAi.addEventListener("click", () => {
+  setPreferencesTab("ai");
+});
+
+elements.prefsTabGeneral.addEventListener("click", () => {
+  setPreferencesTab("general");
 });
 
 elements.saveSettingsButton.addEventListener("click", async () => {

@@ -34,9 +34,18 @@
           </div>
 
           <div class="left-actions">
-            <button id="newFileButton" type="button" class="secondary">New Document</button>
-            <button id="leftPaneToggle" type="button" class="ghost" aria-expanded="true">Toggle Sidebar</button>
-            <button id="openSettingsButton" type="button" class="ghost">Preferences</button>
+            <button id="newFileButton" type="button" class="sidebar-action secondary">
+              <span class="button-icon" aria-hidden="true">📄</span>
+              <span class="button-label">New Document</span>
+            </button>
+            <button id="leftPaneToggle" type="button" class="sidebar-action ghost" aria-expanded="true">
+              <span class="button-icon" aria-hidden="true">☰</span>
+              <span class="button-label">Hide Sidebar</span>
+            </button>
+            <button id="openSettingsButton" type="button" class="sidebar-action ghost">
+              <span class="button-icon" aria-hidden="true">⚙</span>
+              <span class="button-label">Preferences</span>
+            </button>
           </div>
 
           <section class="tree-section">
@@ -50,23 +59,25 @@
             <input id="documentTitleInput" type="text" />
             <div class="editor-view-controls">
               <button id="toolbarToggle" type="button" class="ghost" aria-expanded="true" title="Toggle Format Toolbar">
-                Format
+                <span class="button-icon" aria-hidden="true">🅣</span>
+                <span class="button-label">Format</span>
               </button>
               <button id="markdownToggle" type="button" class="ghost" aria-expanded="false" title="Toggle Markdown View">
-                Markdown
+                <span class="button-icon" aria-hidden="true">⌘</span>
+                <span class="button-label">Markdown</span>
               </button>
             </div>
           </div>
 
           <div id="editorToolbar" class="editor-toolbar" role="toolbar" aria-label="Formatting toolbar">
             <button type="button" data-command="bold" title="Bold (Cmd/Ctrl+B)">
-              <strong>B</strong>
+              <strong>𝐁</strong>
             </button>
             <button type="button" data-command="italic" title="Italic (Cmd/Ctrl+I)">
-              <em>I</em>
+              <em>𝘐</em>
             </button>
             <button type="button" data-command="underline" title="Underline (Cmd/Ctrl+U)">
-              <u>U</u>
+              <u>U̲</u>
             </button>
             <button type="button" data-command="formatBlock" data-value="h1" title="Heading 1">
               H1
@@ -91,9 +102,15 @@
           <div class="editor-bottom-tools">
             <strong id="currentFileLabel"></strong>
             <div class="toolbar-actions">
-              <button id="saveSnapshotButton" type="button" class="secondary">Save Point</button>
+              <button id="saveSnapshotButton" type="button" class="secondary">
+                <span class="button-icon" aria-hidden="true">💾</span>
+                <span class="button-label">Save Point</span>
+              </button>
               <select id="snapshotSelect"></select>
-              <button id="restoreSnapshotButton" type="button" class="secondary">Restore</button>
+              <button id="restoreSnapshotButton" type="button" class="secondary">
+                <span class="button-icon" aria-hidden="true">↺</span>
+                <span class="button-label">Restore</span>
+              </button>
             </div>
           </div>
         </section>
@@ -107,7 +124,10 @@
                 <p>Here when you need it.</p>
               </div>
             </div>
-            <button id="rightPaneToggle" type="button" class="ghost" aria-expanded="true">Hide</button>
+            <button id="rightPaneToggle" type="button" class="ghost" aria-expanded="true">
+              <span class="button-icon" aria-hidden="true">⇥</span>
+              <span class="button-label">Hide</span>
+            </button>
           </div>
 
           <div class="role-tabs">
@@ -137,68 +157,79 @@
       </main>
 
       <section id="settingsPanel" class="modal-backdrop" hidden aria-label="Preferences">
-        <div class="modal-card">
+        <div class="modal-card prefs-modal">
           <div class="modal-header">
             <h2>Preferences</h2>
             <button id="closeSettingsButton" type="button" class="ghost">Close</button>
           </div>
 
-          <section>
-            <h3>Appearance</h3>
-            <div class="settings-grid">
-              <label for="themeModeSelect">Theme</label>
-              <select id="themeModeSelect">
-                <option value="system">System</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-                <option value="custom">Custom</option>
-              </select>
-              <label for="customBackgroundInput">Custom Background</label>
-              <input id="customBackgroundInput" type="color" value="#fbfcff" />
-              <label for="fontSizeInput">Font Size</label>
-              <input id="fontSizeInput" type="range" min="14" max="24" step="1" value="19" />
-              <label for="lineHeightInput">Line Height</label>
-              <input id="lineHeightInput" type="range" min="1.3" max="2.2" step="0.05" value="1.74" />
-              <label for="paragraphSpacingInput">Paragraph Spacing</label>
-              <input id="paragraphSpacingInput" type="range" min="0.6" max="2" step="0.05" value="1" />
-            </div>
-          </section>
+          <div class="prefs-layout">
+            <nav class="prefs-nav" aria-label="Preference sections">
+              <button id="prefsTabAppearance" type="button" class="prefs-tab active" data-tab="appearance">🎨 Appearance</button>
+              <button id="prefsTabAi" type="button" class="prefs-tab" data-tab="ai">🤖 AI</button>
+              <button id="prefsTabGeneral" type="button" class="prefs-tab" data-tab="general">🧭 General</button>
+            </nav>
 
-          <details>
-            <summary>Advanced AI Settings</summary>
-            <div class="settings-grid">
-              <label for="writerModelInput">Writer Model</label>
-              <input id="writerModelInput" type="text" value="openai:gpt-5" />
-              <label for="reviewerModelInput">Reviewer Model</label>
-              <input id="reviewerModelInput" type="text" value="anthropic:claude-opus-4" />
-              <label for="grammarModelInput">Grammar Model</label>
-              <input id="grammarModelInput" type="text" value="gemini:2.5-pro" />
-              <label for="providerIdInput">Provider ID</label>
-              <input id="providerIdInput" type="text" value="openai" />
-              <label for="providerBaseUrlInput">Provider Base URL</label>
-              <input id="providerBaseUrlInput" type="url" placeholder="https://api.openai.com/v1" />
-              <label for="providerCompatibilityInput">Compatibility</label>
-              <select id="providerCompatibilityInput">
-                <option value="openai">OpenAI</option>
-                <option value="anthropic">Anthropic</option>
-                <option value="gemini">Gemini</option>
-              </select>
-              <label for="providerApiKeyInput">API Key</label>
-              <input id="providerApiKeyInput" type="password" placeholder="sk-..." />
-            </div>
-            <div class="settings-actions">
-              <button id="saveSettingsButton" type="button">Save Preferences</button>
-              <button id="saveApiKeyButton" type="button" class="secondary">Save API Key</button>
-              <button id="testConnectionButton" type="button" class="secondary">Test Active Role Connection</button>
-            </div>
-          </details>
+            <div class="prefs-content">
+              <section id="prefsPanelAppearance" class="prefs-panel">
+                <h3>Appearance</h3>
+                <div class="settings-grid">
+                  <label for="themeModeSelect">Theme</label>
+                  <select id="themeModeSelect">
+                    <option value="system">System</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                  <label for="customBackgroundInput">Custom Background</label>
+                  <input id="customBackgroundInput" type="color" value="#fbfcff" />
+                  <label for="fontSizeInput">Font Size</label>
+                  <input id="fontSizeInput" type="range" min="14" max="24" step="1" value="19" />
+                  <label for="lineHeightInput">Line Height</label>
+                  <input id="lineHeightInput" type="range" min="1.3" max="2.2" step="0.05" value="1.74" />
+                  <label for="paragraphSpacingInput">Paragraph Spacing</label>
+                  <input id="paragraphSpacingInput" type="range" min="0.6" max="2" step="0.05" value="1" />
+                </div>
+              </section>
 
-          <section>
-            <h3>Assistant Memory</h3>
-            <div id="memoryList" class="memory-list"></div>
-          </section>
+              <section id="prefsPanelAi" class="prefs-panel" hidden>
+                <h3>AI Configuration</h3>
+                <p class="prefs-help">Set role models and provider keys. These are advanced settings.</p>
+                <div class="settings-grid">
+                  <label for="writerModelInput">Writer Model</label>
+                  <input id="writerModelInput" type="text" value="openai:gpt-5" />
+                  <label for="reviewerModelInput">Reviewer Model</label>
+                  <input id="reviewerModelInput" type="text" value="anthropic:claude-opus-4" />
+                  <label for="grammarModelInput">Grammar Model</label>
+                  <input id="grammarModelInput" type="text" value="gemini:2.5-pro" />
+                  <label for="providerIdInput">Provider ID</label>
+                  <input id="providerIdInput" type="text" value="openai" />
+                  <label for="providerBaseUrlInput">Provider Base URL</label>
+                  <input id="providerBaseUrlInput" type="url" placeholder="https://api.openai.com/v1" />
+                  <label for="providerCompatibilityInput">Compatibility</label>
+                  <select id="providerCompatibilityInput">
+                    <option value="openai">OpenAI</option>
+                    <option value="anthropic">Anthropic</option>
+                    <option value="gemini">Gemini</option>
+                  </select>
+                  <label for="providerApiKeyInput">API Key</label>
+                  <input id="providerApiKeyInput" type="password" placeholder="sk-..." />
+                </div>
+                <div class="settings-actions">
+                  <button id="saveSettingsButton" type="button">Save Preferences</button>
+                  <button id="saveApiKeyButton" type="button" class="secondary">Save API Key</button>
+                  <button id="testConnectionButton" type="button" class="secondary">Test Active Role Connection</button>
+                </div>
+              </section>
 
-          <pre id="styleSummary" class="style-summary" hidden></pre>
+              <section id="prefsPanelGeneral" class="prefs-panel" hidden>
+                <h3>General</h3>
+                <p class="prefs-help">Assistant memory and style guide context.</p>
+                <div id="memoryList" class="memory-list"></div>
+                <pre id="styleSummary" class="style-summary"></pre>
+              </section>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -221,4 +252,3 @@
     <script type="module" src="./main.js"></script>
   </body>
 </html>
-

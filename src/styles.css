@@ -135,6 +135,10 @@ body {
   display: none;
 }
 
+.shell.left-collapsed .left-pane .button-label {
+  display: none;
+}
+
 .brand {
   display: flex;
   flex-direction: column;
@@ -159,6 +163,27 @@ body {
 .left-actions {
   display: grid;
   gap: 6px;
+}
+
+.sidebar-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.button-icon {
+  width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 13px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+
+.button-label {
+  white-space: nowrap;
 }
 
 .tree-section h2 {
@@ -228,6 +253,12 @@ body {
   gap: 6px;
 }
 
+.editor-view-controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .editor-toolbar {
   display: flex;
   align-items: center;
@@ -245,6 +276,7 @@ body {
   color: var(--text);
   min-width: 34px;
   padding: 6px 8px;
+  border-radius: 8px;
 }
 
 .editor-toolbar button:hover {
@@ -334,6 +366,7 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .toolbar-actions select {
@@ -366,10 +399,20 @@ body {
   display: none;
 }
 
+.shell.right-collapsed .assistant-header #rightPaneToggle .button-label {
+  display: none;
+}
+
 .assistant-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 6px;
+}
+
+.assistant-header #rightPaneToggle {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
 }
 
@@ -503,6 +546,10 @@ body {
   box-shadow: 0 26px 56px rgba(16, 28, 53, 0.22);
 }
 
+.prefs-modal {
+  padding: 0;
+}
+
 .modal-card.compact {
   width: min(470px, 100%);
 }
@@ -512,6 +559,8 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  padding: 16px 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 
 .modal-card h2 {
@@ -520,8 +569,54 @@ body {
 }
 
 .modal-card h3 {
-  margin: 10px 0 8px;
-  font-size: 13px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.prefs-layout {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  min-height: 440px;
+}
+
+.prefs-nav {
+  padding: 14px 12px;
+  border-right: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.prefs-tab {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: 9px 10px;
+}
+
+.prefs-tab.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+
+.prefs-content {
+  padding: 16px 18px 18px;
+  display: grid;
+}
+
+.prefs-panel {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.prefs-help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .settings-grid {
@@ -533,9 +628,9 @@ body {
 
 .settings-grid input,
 .settings-grid select {
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
   border-radius: 9px;
-  background: var(--surface-soft);
+  background: color-mix(in srgb, var(--surface-soft) 85%, white 15%);
   color: var(--text);
   padding: 8px 9px;
 }
@@ -549,9 +644,9 @@ body {
 
 .memory-list,
 .style-summary {
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
   border-radius: 10px;
-  background: var(--surface-soft);
+  background: color-mix(in srgb, var(--surface-soft) 80%, white 20%);
   min-height: 70px;
   max-height: 180px;
   overflow: auto;
@@ -570,7 +665,7 @@ body {
 }
 
 button {
-  border: 1px solid var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 75%, transparent);
   border-radius: 8px;
   background: var(--accent);
   color: #fff;
@@ -639,5 +734,19 @@ button:disabled {
 
   .settings-grid {
     grid-template-columns: 1fr;
+  }
+
+  .prefs-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .prefs-nav {
+    border-right: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .prefs-tab {
+    text-align: center;
   }
 }
