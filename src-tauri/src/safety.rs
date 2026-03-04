@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 pub fn ai_command_allowlist() -> HashSet<&'static str> {
     HashSet::from([
@@ -22,11 +22,26 @@ pub fn ensure_ai_command_allowlisted(command: &str) -> Result<(), String> {
 
 pub fn ensure_path_within_project_root(project_root: &Path, relative_path: &str) -> Result<PathBuf, String> {
     let root = fs::canonicalize(project_root).map_err(|err| format!("failed to resolve root path: {err}"))?;
-    let candidate = root.join(relative_path);
-    let normalized = candidate
-        .canonicalize()
-        .unwrap_or_else(|_| candidate.clone());
-    if normalized.starts_with(&root) {
+    let relative = Path::new(relative_path);
+
+    if relative.is_absolute() {
+        return Err("path must stay inside project root".to_string());
+    }
+
+    for component in relative.components() {
+        if matches!(component, Component::ParentDir) {
+            return Err("path must stay inside project root".to_string());
+        }
+    }
+
+    let candidate = root.join(relative);
+    if let Ok(canonical_candidate) = candidate.canonicalize() {
+        if !canonical_candidate.starts_with(&root) {
+            return Err("path must stay inside project root".to_string());
+        }
+    }
+
+    if candidate.starts_with(&root) {
         Ok(candidate)
     } else {
         Err("path must stay inside project root".to_string())
@@ -71,4 +86,3 @@ mod tests {
         assert!(error.contains("review approval"));
     }
 }
-

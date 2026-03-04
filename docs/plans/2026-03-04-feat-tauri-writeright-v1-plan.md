@@ -597,7 +597,8 @@ Expected:
 Execution note (2026-03-04):
 - `npm test`: pass
 - `npm run build`: pass
-- `npm run tauri:build`: blocked in current environment because `cargo` is not installed
+- `source ~/.zshrc && cd src-tauri && cargo test`: pass
+- `source ~/.zshrc && npm run tauri:build`: pass
 
 **Step 3: Mark plan complete**
 

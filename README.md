@@ -39,7 +39,8 @@ npm run tauri:build
 
 - `npm test`: pass
 - `npm run build`: pass
-- `npm run tauri:build`: blocked in this environment because `cargo` is not installed
+- `source ~/.zshrc && cd src-tauri && cargo test`: pass
+- `source ~/.zshrc && npm run tauri:build`: pass
 
 ## Project Structure
 
@@ -49,4 +50,3 @@ npm run tauri:build
 - `tests/` Node test suite
 - `docs/plans/` implementation plans
 - `docs/brainstorms/` discovery and product decisions
-
