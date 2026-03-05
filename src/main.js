@@ -127,7 +127,9 @@ const elements = {
 
   projectBadge: document.getElementById("projectBadge"),
   leftPane: document.getElementById("leftPane"),
+  leftResizeHandle: document.getElementById("leftResizeHandle"),
   rightPane: document.getElementById("rightPane"),
+  rightResizeHandle: document.getElementById("rightResizeHandle"),
   leftPaneToggle: document.getElementById("leftPaneToggle"),
   rightPaneToggle: document.getElementById("rightPaneToggle"),
   toolbarToggle: document.getElementById("toolbarToggle"),
@@ -204,6 +206,24 @@ let localSnapshots = [];
 let activeRole = "writer";
 let activePreferencesTab = "appearance";
 let onboardingDone = loadStored("onboardingDone", false);
+const PANE_LIMITS = {
+  leftMin: 190,
+  leftMax: 460,
+  rightMin: 260,
+  rightMax: 520,
+  collapsedWidth: 52,
+  hideThreshold: 130,
+};
+const storedPaneWidths = loadStored("paneWidths", {});
+let paneWidths = {
+  left: Number.isFinite(storedPaneWidths.left) ? storedPaneWidths.left : 250,
+  right: Number.isFinite(storedPaneWidths.right) ? storedPaneWidths.right : 330,
+};
+paneWidths = {
+  left: clamp(paneWidths.left, PANE_LIMITS.leftMin, PANE_LIMITS.leftMax),
+  right: clamp(paneWidths.right, PANE_LIMITS.rightMin, PANE_LIMITS.rightMax),
+};
+let resizeSession = null;
 
 function loadStored(key, fallback) {
   try {
@@ -226,13 +246,17 @@ function setStatus(message) {
   elements.statusBar.textContent = message;
 }
 
-function setButtonLabel(button, text) {
-  const labelNode = button.querySelector(".button-label");
-  if (labelNode) {
-    labelNode.textContent = text;
-    return;
-  }
-  button.textContent = text;
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function persistPaneWidths() {
+  persistStored("paneWidths", paneWidths);
+}
+
+function setToggleButtonMetadata(button, label) {
+  button.title = label;
+  button.setAttribute("aria-label", label);
 }
 
 function escapeHtml(value) {
@@ -448,6 +472,11 @@ function isInEditorSurface(target) {
 }
 
 function renderLayout() {
+  const leftWidth = layoutState.leftPaneCollapsed ? PANE_LIMITS.collapsedWidth : paneWidths.left;
+  const rightWidth = layoutState.rightPaneCollapsed ? PANE_LIMITS.collapsedWidth : paneWidths.right;
+  elements.shell.style.setProperty("--left-pane-width", `${leftWidth}px`);
+  elements.shell.style.setProperty("--right-pane-width", `${rightWidth}px`);
+
   elements.shell.classList.toggle("left-collapsed", layoutState.leftPaneCollapsed);
   elements.shell.classList.toggle("right-collapsed", layoutState.rightPaneCollapsed);
   elements.editorToolbar.classList.toggle("hidden", layoutState.toolbarHidden);
@@ -463,9 +492,76 @@ function renderLayout() {
   elements.rightPaneToggle.setAttribute("aria-expanded", String(!layoutState.rightPaneCollapsed));
   elements.toolbarToggle.setAttribute("aria-expanded", String(!layoutState.toolbarHidden));
   elements.markdownToggle.setAttribute("aria-expanded", String(layoutState.markdownViewEnabled));
+  elements.leftResizeHandle.setAttribute("aria-valuenow", String(Math.round(leftWidth)));
+  elements.rightResizeHandle.setAttribute("aria-valuenow", String(Math.round(rightWidth)));
 
-  setButtonLabel(elements.leftPaneToggle, layoutState.leftPaneCollapsed ? "Show Sidebar" : "Hide Sidebar");
-  setButtonLabel(elements.rightPaneToggle, layoutState.rightPaneCollapsed ? "Show" : "Hide");
+  setToggleButtonMetadata(elements.leftPaneToggle, layoutState.leftPaneCollapsed ? "Show Sidebar" : "Hide Sidebar");
+  setToggleButtonMetadata(
+    elements.rightPaneToggle,
+    layoutState.rightPaneCollapsed ? "Show Assistant Sidebar" : "Hide Assistant Sidebar",
+  );
+}
+
+function finishPaneResize() {
+  if (!resizeSession) {
+    return;
+  }
+  resizeSession.handle.classList.remove("active");
+  resizeSession = null;
+  elements.shell.classList.remove("resizing");
+  window.removeEventListener("pointermove", onPaneResizeMove);
+  window.removeEventListener("pointerup", finishPaneResize);
+  persistPaneWidths();
+}
+
+function onPaneResizeMove(event) {
+  if (!resizeSession) {
+    return;
+  }
+
+  if (resizeSession.side === "left") {
+    const rawNext = resizeSession.startWidth + (event.clientX - resizeSession.startX);
+    if (rawNext <= PANE_LIMITS.hideThreshold) {
+      layoutState = { ...layoutState, leftPaneCollapsed: true };
+    } else {
+      paneWidths.left = clamp(rawNext, PANE_LIMITS.leftMin, PANE_LIMITS.leftMax);
+      layoutState = { ...layoutState, leftPaneCollapsed: false };
+    }
+  } else {
+    const rawNext = resizeSession.startWidth + (resizeSession.startX - event.clientX);
+    if (rawNext <= PANE_LIMITS.hideThreshold) {
+      layoutState = { ...layoutState, rightPaneCollapsed: true };
+    } else {
+      paneWidths.right = clamp(rawNext, PANE_LIMITS.rightMin, PANE_LIMITS.rightMax);
+      layoutState = { ...layoutState, rightPaneCollapsed: false };
+    }
+  }
+
+  renderLayout();
+}
+
+function startPaneResize(side, event) {
+  if (event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+
+  const handle = side === "left" ? elements.leftResizeHandle : elements.rightResizeHandle;
+  const startWidth =
+    side === "left"
+      ? (layoutState.leftPaneCollapsed ? PANE_LIMITS.leftMin : paneWidths.left)
+      : (layoutState.rightPaneCollapsed ? PANE_LIMITS.rightMin : paneWidths.right);
+
+  resizeSession = {
+    side,
+    handle,
+    startX: event.clientX,
+    startWidth,
+  };
+  handle.classList.add("active");
+  elements.shell.classList.add("resizing");
+  window.addEventListener("pointermove", onPaneResizeMove);
+  window.addEventListener("pointerup", finishPaneResize);
 }
 
 function setPreferencesTab(tab) {
@@ -754,6 +850,56 @@ elements.rightPaneToggle.addEventListener("click", () => {
   layoutState = toggleRightPane(layoutState);
   renderLayout();
   setStatus(layoutState.rightPaneCollapsed ? "Assistant pane hidden." : "Assistant pane shown.");
+});
+
+elements.leftResizeHandle.addEventListener("pointerdown", (event) => {
+  startPaneResize("left", event);
+});
+
+elements.rightResizeHandle.addEventListener("pointerdown", (event) => {
+  startPaneResize("right", event);
+});
+
+function resizePaneWithKeyboard(side, direction) {
+  if (side === "left") {
+    const next = (layoutState.leftPaneCollapsed ? PANE_LIMITS.leftMin : paneWidths.left) + direction * 16;
+    if (next <= PANE_LIMITS.hideThreshold) {
+      layoutState = { ...layoutState, leftPaneCollapsed: true };
+    } else {
+      paneWidths.left = clamp(next, PANE_LIMITS.leftMin, PANE_LIMITS.leftMax);
+      layoutState = { ...layoutState, leftPaneCollapsed: false };
+    }
+  } else {
+    const next = (layoutState.rightPaneCollapsed ? PANE_LIMITS.rightMin : paneWidths.right) + direction * 16;
+    if (next <= PANE_LIMITS.hideThreshold) {
+      layoutState = { ...layoutState, rightPaneCollapsed: true };
+    } else {
+      paneWidths.right = clamp(next, PANE_LIMITS.rightMin, PANE_LIMITS.rightMax);
+      layoutState = { ...layoutState, rightPaneCollapsed: false };
+    }
+  }
+  renderLayout();
+  persistPaneWidths();
+}
+
+elements.leftResizeHandle.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    resizePaneWithKeyboard("left", -1);
+  } else if (event.key === "ArrowRight") {
+    event.preventDefault();
+    resizePaneWithKeyboard("left", 1);
+  }
+});
+
+elements.rightResizeHandle.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    resizePaneWithKeyboard("right", 1);
+  } else if (event.key === "ArrowRight") {
+    event.preventDefault();
+    resizePaneWithKeyboard("right", -1);
+  }
 });
 
 elements.toolbarToggle.addEventListener("click", () => {

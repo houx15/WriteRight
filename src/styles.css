@@ -40,6 +40,23 @@ body {
   grid-template-rows: 1fr auto;
 }
 
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .onboarding {
   display: grid;
   place-items: center;
@@ -97,21 +114,57 @@ body {
 }
 
 .shell {
+  --left-pane-width: 250px;
+  --right-pane-width: 330px;
+  --handle-width: 8px;
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr) 330px;
+  grid-template-columns:
+    var(--left-pane-width)
+    var(--handle-width)
+    minmax(0, 1fr)
+    var(--handle-width)
+    var(--right-pane-width);
   min-height: calc(100vh - 28px);
 }
 
 .shell.left-collapsed {
-  grid-template-columns: 56px minmax(0, 1fr) 330px;
+  --left-pane-width: 52px;
 }
 
 .shell.right-collapsed {
-  grid-template-columns: 250px minmax(0, 1fr) 56px;
+  --right-pane-width: 52px;
 }
 
 .shell.left-collapsed.right-collapsed {
-  grid-template-columns: 56px minmax(0, 1fr) 56px;
+  --left-pane-width: 52px;
+  --right-pane-width: 52px;
+}
+
+.shell.resizing {
+  user-select: none;
+  cursor: col-resize;
+}
+
+.pane-resize-handle {
+  position: relative;
+  cursor: col-resize;
+}
+
+.pane-resize-handle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: 0 auto;
+  width: 2px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.pane-resize-handle:hover::before,
+.pane-resize-handle.active::before,
+.shell.resizing .pane-resize-handle::before {
+  background: color-mix(in srgb, var(--accent) 40%, var(--line));
 }
 
 .left-pane {
@@ -129,13 +182,7 @@ body {
 }
 
 .shell.left-collapsed .left-pane .brand,
-.shell.left-collapsed .left-pane .tree-section,
-.shell.left-collapsed .left-pane #newFileButton,
-.shell.left-collapsed .left-pane #openSettingsButton {
-  display: none;
-}
-
-.shell.left-collapsed .left-pane .button-label {
+.shell.left-collapsed .left-pane .tree-section {
   display: none;
 }
 
@@ -161,25 +208,41 @@ body {
 }
 
 .left-actions {
-  display: grid;
+  display: flex;
+  align-items: center;
   gap: 6px;
 }
 
-.sidebar-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
+.sidebar-icon-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  border-color: transparent;
+  background: transparent;
+  display: inline-grid;
+  place-items: center;
+}
+
+.sidebar-icon-btn .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sidebar-icon-btn:hover {
+  border-color: color-mix(in srgb, var(--line) 70%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+.shell.left-collapsed .left-actions {
+  display: grid;
+  justify-items: center;
   gap: 8px;
 }
 
 .button-icon {
-  width: 20px;
-  height: 20px;
-  display: inline-grid;
-  place-items: center;
-  font-size: 13px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  width: 14px;
+  height: 14px;
 }
 
 .button-label {
@@ -399,10 +462,6 @@ body {
   display: none;
 }
 
-.shell.right-collapsed .assistant-header #rightPaneToggle .button-label {
-  display: none;
-}
-
 .assistant-header {
   display: flex;
   justify-content: space-between;
@@ -433,6 +492,11 @@ body {
   font-weight: 700;
 }
 
+.assistant-avatar .icon {
+  width: 14px;
+  height: 14px;
+}
+
 .assistant-presence h2 {
   margin: 0;
   font-size: 15px;
@@ -448,6 +512,12 @@ body {
   display: flex;
   gap: 5px;
   flex-wrap: wrap;
+}
+
+.role-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .role-tab.active {
@@ -594,6 +664,9 @@ body {
   color: var(--text);
   text-align: left;
   padding: 9px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .prefs-tab.active {
@@ -725,6 +798,10 @@ button:disabled {
     border-bottom: 1px solid var(--line);
   }
 
+  .pane-resize-handle {
+    display: none;
+  }
+
   .editor-surface,
   .markdown-preview {
     min-height: 300px;
@@ -748,5 +825,6 @@ button:disabled {
 
   .prefs-tab {
     text-align: center;
+    justify-content: center;
   }
 }
